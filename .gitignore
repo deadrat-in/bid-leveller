@@ -3,9 +3,10 @@
 .env.*
 !.env.example
 
-# Original task brief / instructions (never commit)
+# Original task brief / instructions and scratch data (never commit)
 .instruction/
 brief/
+Scratch/
 
 # Python
 __pycache__/

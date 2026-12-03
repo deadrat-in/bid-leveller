@@ -19,6 +19,7 @@ services:
       - .env.example
     volumes:
       - ./backend:/app:Z
+      - ./dataset:/dataset:ro,Z
       - backend_cache:/app/.cache
     depends_on:
       docling-serve:

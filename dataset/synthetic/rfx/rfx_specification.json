@@ -1,0 +1,319 @@
+{
+  "rfx_id": "RFX-2026-ITHW-042",
+  "title": "Q4 Corporate IT Infrastructure Refresh & Office Expansion",
+  "issue_date": "2026-11-20",
+  "submission_deadline": "2026-12-02",
+  "evaluation_date": "2026-12-03",
+  "base_currency": "INR",
+  "fx_rates_to_inr": {
+    "USD": 84.5,
+    "EUR": 91.2,
+    "INR": 1.0
+  },
+  "standard_gst_rate": 0.18,
+  "delivery_location": "Bengaluru & Chennai Campuses (DDP Site)",
+  "mandatory_questionnaire": [
+    {
+      "q_id": "Q1",
+      "question": "Authorized Tier-1/Gold OEM Partner for Laptops & Networking?",
+      "mandatory": true,
+      "expected": "Yes + Certificate"
+    },
+    {
+      "q_id": "Q2",
+      "question": "ISO 9001:2015 & ISO 27001:2022 Certified Operations?",
+      "mandatory": true,
+      "expected": "Yes + Valid Certificate"
+    },
+    {
+      "q_id": "Q3",
+      "question": "Next-Business-Day (NBD) Onsite Support SLA in Bengaluru & Chennai?",
+      "mandatory": true,
+      "expected": "Yes"
+    },
+    {
+      "q_id": "Q4",
+      "question": "Minimum 3-Year OEM Onsite Warranty on Compute & Monitors?",
+      "mandatory": true,
+      "expected": "Yes"
+    },
+    {
+      "q_id": "Q5",
+      "question": "Accepts Net-45 Payment Terms without Advance?",
+      "mandatory": false,
+      "expected": "Yes"
+    }
+  ],
+  "lines": [
+    {
+      "line_id": "RFX-01",
+      "category": "Laptops",
+      "item": "Enterprise Laptop 14-inch",
+      "spec": "Intel Core i5-1335U, 16GB DDR4, 512GB NVMe, Win11 Pro, 3-Yr Onsite NBD",
+      "qty": 25,
+      "uom": "unit",
+      "target_inr": 68000
+    },
+    {
+      "line_id": "RFX-02",
+      "category": "Laptops",
+      "item": "Developer Workstation Laptop 16-inch",
+      "spec": "Intel Core i7-13700H, 32GB DDR5, 1TB NVMe, RTX A1000 6GB, Win11 Pro, 3-Yr Onsite",
+      "qty": 10,
+      "uom": "unit",
+      "target_inr": 135000
+    },
+    {
+      "line_id": "RFX-03",
+      "category": "Laptops",
+      "item": "Executive Ultrabook 13.3-inch",
+      "spec": "Intel Core i7-1365U vPro, 16GB LPDDR5, 512GB NVMe, <1.1kg, 3-Yr ProSupport",
+      "qty": 8,
+      "uom": "unit",
+      "target_inr": 115000
+    },
+    {
+      "line_id": "RFX-04",
+      "category": "Laptops",
+      "item": "Field Rugged Laptop 14-inch",
+      "spec": "MIL-STD-810H, IP65, Core i5, 16GB RAM, 512GB SSD, Sunlight Readable, 3-Yr",
+      "qty": 5,
+      "uom": "unit",
+      "target_inr": 145000
+    },
+    {
+      "line_id": "RFX-05",
+      "category": "Monitors",
+      "item": "24-inch FHD IPS Business Monitor",
+      "spec": "1920x1080, 75Hz, HDMI + DP, Height Adjustable Stand, 3-Yr Warranty",
+      "qty": 40,
+      "uom": "unit",
+      "target_inr": 13500
+    },
+    {
+      "line_id": "RFX-06",
+      "category": "Monitors",
+      "item": "27-inch QHD USB-C Hub Monitor",
+      "spec": "2560x1440, IPS, 90W USB-C PD, RJ45 Ethernet, Daisy Chain, 3-Yr Warranty",
+      "qty": 20,
+      "uom": "unit",
+      "target_inr": 28500
+    },
+    {
+      "line_id": "RFX-07",
+      "category": "Monitors",
+      "item": "34-inch UWQHD Curved Monitor",
+      "spec": "3440x1440, IPS, USB-C 90W, KVM Switch, 3-Yr Warranty",
+      "qty": 6,
+      "uom": "unit",
+      "target_inr": 48000
+    },
+    {
+      "line_id": "RFX-08",
+      "category": "Docks",
+      "item": "Universal USB-C Docking Station",
+      "spec": "130W Power Adapter, 90W Host PD, Dual 4K Display, GbE, 4x USB-A, 2x USB-C",
+      "qty": 35,
+      "uom": "unit",
+      "target_inr": 14000
+    },
+    {
+      "line_id": "RFX-09",
+      "category": "Docks",
+      "item": "Thunderbolt 4 Pro Dock",
+      "spec": "180W Power, 96W PD, Dual 4K@60Hz, 2.5GbE, SD Card Reader, 3-Yr Warranty",
+      "qty": 12,
+      "uom": "unit",
+      "target_inr": 23500
+    },
+    {
+      "line_id": "RFX-10",
+      "category": "Networking",
+      "item": "48-Port Managed PoE+ L2/L3 Switch",
+      "spec": "48x 1GbE PoE+ (740W budget), 4x 10G SFP+ Uplinks, Redundant PSU, 5-Yr Warranty",
+      "qty": 4,
+      "uom": "unit",
+      "target_inr": 165000
+    },
+    {
+      "line_id": "RFX-11",
+      "category": "Networking",
+      "item": "24-Port Managed PoE+ Switch",
+      "spec": "24x 1GbE PoE+ (370W budget), 4x 10G SFP+ Uplinks, Rackmount, 5-Yr Warranty",
+      "qty": 6,
+      "uom": "unit",
+      "target_inr": 88000
+    },
+    {
+      "line_id": "RFX-12",
+      "category": "Networking",
+      "item": "8-Port Compact PoE+ Switch",
+      "spec": "8x 1GbE PoE+ (120W), 2x 1G SFP, Fanless Desktop/Wallmount, 3-Yr Warranty",
+      "qty": 8,
+      "uom": "unit",
+      "target_inr": 22000
+    },
+    {
+      "line_id": "RFX-13",
+      "category": "Networking",
+      "item": "10GBASE-SR SFP+ Optical Transceiver",
+      "spec": "850nm MMF, LC Duplex, DOM, OEM Compatible Coded",
+      "qty": 24,
+      "uom": "unit",
+      "target_inr": 4200
+    },
+    {
+      "line_id": "RFX-14",
+      "category": "Wireless",
+      "item": "Enterprise Wi-Fi 6E Indoor Access Point",
+      "spec": "Tri-band 4x4:4 MU-MIMO, 2.5GbE PoE+, Ceiling Mount Kit, 3-Yr Hardware",
+      "qty": 18,
+      "uom": "unit",
+      "target_inr": 34000
+    },
+    {
+      "line_id": "RFX-15",
+      "category": "Wireless",
+      "item": "Outdoor IP67 Wi-Fi 6 Access Point",
+      "spec": "Dual-band 2x2, External/Internal Omni Antenna, Pole Mount, PoE+, 3-Yr",
+      "qty": 4,
+      "uom": "unit",
+      "target_inr": 46000
+    },
+    {
+      "line_id": "RFX-16",
+      "category": "Software",
+      "item": "Cloud Network Controller Subscription (3-Yr)",
+      "spec": "Per-device 3-Year Enterprise Cloud Management License for APs & Switches",
+      "qty": 32,
+      "uom": "3-yr license",
+      "target_inr": 12000
+    },
+    {
+      "line_id": "RFX-17",
+      "category": "Software",
+      "item": "Endpoint Detection & Response (EDR) License (3-Yr)",
+      "spec": "3-Year Enterprise EDR + Threat Hunting Subscription per Endpoint",
+      "qty": 50,
+      "uom": "3-yr license",
+      "target_inr": 5400
+    },
+    {
+      "line_id": "RFX-18",
+      "category": "Security",
+      "item": "Next-Gen Rackmount Firewall Appliance",
+      "spec": "2.5 Gbps Threat Protection Throughput, 8x 1GbE, 2x 10G SFP+, 3-Yr UTM Bundle",
+      "qty": 2,
+      "uom": "unit",
+      "target_inr": 210000
+    },
+    {
+      "line_id": "RFX-19",
+      "category": "Power",
+      "item": "3kVA Online Double-Conversion Rack UPS",
+      "spec": "2U Rackmount, Pure Sine Wave, LCD, SNMP Card, External Battery Ready, 2-Yr",
+      "qty": 4,
+      "uom": "unit",
+      "target_inr": 52000
+    },
+    {
+      "line_id": "RFX-20",
+      "category": "Power",
+      "item": "1kVA Line-Interactive Tower UPS",
+      "spec": "1000VA/600W, AVR, 4x India 3-pin Outlets, USB Monitoring, 2-Yr Warranty",
+      "qty": 15,
+      "uom": "unit",
+      "target_inr": 6500
+    },
+    {
+      "line_id": "RFX-21",
+      "category": "Peripherals",
+      "item": "Wireless Ergonomic Keyboard & Mouse Combo",
+      "spec": "2.4GHz + Bluetooth, Full-size Spill-Resistant, Encrypted, 3-Yr Warranty",
+      "qty": 60,
+      "uom": "unit",
+      "target_inr": 2800
+    },
+    {
+      "line_id": "RFX-22",
+      "category": "Peripherals",
+      "item": "ANC USB-C / Bluetooth Office Headset",
+      "spec": "Dual-ear, Boom Mic with AI Noise Cancellation, Teams Certified, 2-Yr",
+      "qty": 45,
+      "uom": "unit",
+      "target_inr": 6200
+    },
+    {
+      "line_id": "RFX-23",
+      "category": "Peripherals",
+      "item": "4K Conference Room Webcam with Dual Mics",
+      "spec": "Ultra HD 4K@30fps, Auto-framing, Privacy Shutter, USB-C, 2-Yr",
+      "qty": 10,
+      "uom": "unit",
+      "target_inr": 11500
+    },
+    {
+      "line_id": "RFX-24",
+      "category": "Cabling",
+      "item": "Cat6A UTP Patch Cord 2m (LSZH)",
+      "spec": "26AWG Stranded Copper, Snagless Boot, Fluke Tested, Grey",
+      "qty": 200,
+      "uom": "unit",
+      "target_inr": 320
+    },
+    {
+      "line_id": "RFX-25",
+      "category": "Cabling",
+      "item": "Cat6A UTP Solid Cable Box (305m)",
+      "spec": "23AWG Bare Copper, 500MHz, TIA-568.2-D Certified, Pull Box",
+      "qty": 10,
+      "uom": "box",
+      "target_inr": 14500
+    },
+    {
+      "line_id": "RFX-26",
+      "category": "Cabling",
+      "item": "24-Port Cat6A Loaded Keystone Patch Panel",
+      "spec": "1U 19-inch Rackmount, Shielded/Unshielded Keystone Jacks Included, Rear Bar",
+      "qty": 12,
+      "uom": "unit",
+      "target_inr": 6800
+    },
+    {
+      "line_id": "RFX-27",
+      "category": "Accessories",
+      "item": "15.6-inch Water-Resistant Laptop Backpack",
+      "spec": "Padded Compartment, Luggage Strap, 1680D Ballistic Nylon, 3-Yr Warranty",
+      "qty": 50,
+      "uom": "unit",
+      "target_inr": 1800
+    },
+    {
+      "line_id": "RFX-28",
+      "category": "Accessories",
+      "item": "Combination Laptop Security Cable Lock",
+      "spec": "Nano/Wedge/Kensington Universal Slot, 1.8m Carbon Steel Cable, 4-Digit",
+      "qty": 50,
+      "uom": "unit",
+      "target_inr": 1400
+    },
+    {
+      "line_id": "RFX-29",
+      "category": "Storage",
+      "item": "1TB Portable Rugged NVMe External SSD",
+      "spec": "USB 3.2 Gen 2 (1050MB/s), IP55 Drop Resistant, Hardware AES-256, 3-Yr",
+      "qty": 15,
+      "uom": "unit",
+      "target_inr": 8900
+    },
+    {
+      "line_id": "RFX-30",
+      "category": "Services",
+      "item": "Onsite Asset Tagging, OS Imaging & Rack Commissioning",
+      "spec": "Standard Golden Image Deployment on 48 Laptops + Switch/AP Rack Mounting",
+      "qty": 1,
+      "uom": "lot",
+      "target_inr": 45000
+    }
+  ]
+}

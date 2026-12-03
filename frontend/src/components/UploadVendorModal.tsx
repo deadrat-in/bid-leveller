@@ -18,6 +18,7 @@ export function UploadVendorModal({
   onUploaded,
 }: UploadVendorModalProps) {
   const [vendorId, setVendorId] = useState(suggestedVendorId);
+  const [vendorIdEdited, setVendorIdEdited] = useState(false);
   const [vendorName, setVendorName] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -25,10 +26,14 @@ export function UploadVendorModal({
 
   useEffect(() => {
     if (opened) {
-      setVendorId((prev) => prev || suggestedVendorId);
+      if (!vendorIdEdited) {
+        setVendorId(suggestedVendorId);
+      }
       setError(null);
+    } else {
+      setVendorIdEdited(false);
     }
-  }, [opened, suggestedVendorId]);
+  }, [opened, suggestedVendorId, vendorIdEdited]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,6 +47,7 @@ export function UploadVendorModal({
       const result = await uploadVendorQuote(vendorId.trim(), vendorName.trim(), file);
       onUploaded(result);
       setVendorId("");
+      setVendorIdEdited(false);
       setVendorName("");
       setFile(null);
       onClose();
@@ -81,7 +87,10 @@ export function UploadVendorModal({
             placeholder="e.g. V6"
             required
             value={vendorId}
-            onChange={(e) => setVendorId(e.currentTarget.value)}
+            onChange={(e) => {
+              setVendorId(e.currentTarget.value);
+              setVendorIdEdited(true);
+            }}
           />
 
           <TextInput

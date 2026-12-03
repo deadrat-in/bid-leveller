@@ -113,8 +113,13 @@ def _ensure_projects_loaded() -> dict[str, dict]:
 def _get_active_entry() -> tuple[dict, dict]:
     projects = _ensure_projects_loaded()
     pid = _STATE["active_project_id"] or SAMPLE_PROJECT_ID
-    if pid not in projects:
-        pid = next(iter(projects))
+    if pid not in projects or not projects[pid]["rfxs"]:
+        pid = next(
+            (k for k, p in projects.items() if p["rfxs"]),
+            None,
+        )
+        if pid is None:
+            raise HTTPException(status_code=400, detail="No active RFx available")
         _STATE["active_project_id"] = pid
     project = projects[pid]
     rfxs: dict[str, dict] = project["rfxs"]
@@ -188,7 +193,6 @@ def create_project(req: CreateProjectRequest) -> dict:
         "is_sample": False,
         "rfxs": {},
     }
-    _STATE["active_project_id"] = project_id
     return _serialize_project(projects[project_id])
 
 
@@ -264,8 +268,10 @@ async def upload_vendor_quote(
     vendor_name: Annotated[str, Form(...)],
     file: Annotated[UploadFile, File(...)],
 ) -> dict:
-    _, entry = _get_active_entry()
+    project, entry = _get_active_entry()
     rfx_spec = entry["rfx"]
+    target_pid = project["project_id"]
+    target_rid = rfx_spec.get("rfx_id")
     vendors: list[ProcessedVendor] = entry["vendors"]
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing filename")
@@ -284,7 +290,11 @@ async def upload_vendor_quote(
 
     vendors = [v for v in vendors if v.vendor_id != vendor_id] + [pv]
     entry["vendors"] = vendors
-    build_duckdb(vendors, rfx_spec, _db_path())
+    if (
+        _STATE["active_project_id"] == target_pid
+        and _STATE["active_rfx_id"] == target_rid
+    ):
+        build_duckdb(vendors, rfx_spec, _db_path())
     return pv.model_dump(mode="json")
 
 
@@ -350,6 +360,10 @@ def rfx_send(req: RfxSendRequest) -> dict:
 def rfx_activate(draft: RfxDraft, project_id: str | None = None) -> dict:
     if not draft.lines:
         raise HTTPException(status_code=400, detail="RFx must have at least one line item")
+    line_ids = [ln.line_id for ln in draft.lines]
+    if len(line_ids) != len(set(line_ids)):
+        raise HTTPException(status_code=400, detail="RFx line_ids must be unique")
+
     projects = _ensure_projects_loaded()
     pid = project_id or _STATE["active_project_id"] or SAMPLE_PROJECT_ID
     project = projects.get(pid)
@@ -358,6 +372,15 @@ def rfx_activate(draft: RfxDraft, project_id: str | None = None) -> dict:
 
     rfx_spec = draft.model_dump(mode="json")
     rfx_id = rfx_spec["rfx_id"]
+    if rfx_id in project["rfxs"] or rfx_id == SAMPLE_RFX_ID:
+        suffix = len(project["rfxs"]) + 1
+        candidate = f"RFX-2026-{suffix:03d}"
+        while candidate in project["rfxs"]:
+            suffix += 1
+            candidate = f"RFX-2026-{suffix:03d}"
+        rfx_id = candidate
+        rfx_spec["rfx_id"] = rfx_id
+
     vendors: list[ProcessedVendor] = []
     project["rfxs"][rfx_id] = {"rfx": rfx_spec, "vendors": vendors}
     _STATE["active_project_id"] = pid

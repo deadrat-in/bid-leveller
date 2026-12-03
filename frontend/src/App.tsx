@@ -76,6 +76,7 @@ export function App() {
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [projectsError, setProjectsError] = useState<string | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [draftingOnly, setDraftingOnly] = useState(false);
   const [data, setData] = useState<ComparisonResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +133,7 @@ export function App() {
     setError(null);
     setUploadBanner(null);
     setSelectedCell(null);
+    setDraftingOnly(false);
     try {
       const res = await selectProjectRfx(projectId, rfxId);
       setActiveProjectId(projectId);
@@ -148,12 +150,12 @@ export function App() {
   const handleCreateProject = useCallback(async (name: string, description: string) => {
     const created = await createProject(name, description);
     setProjects((prev) => [...prev, created]);
-    setActiveProjectId(created.project_id);
   }, []);
 
   const handleNewRfxInProject = useCallback(
     async (projectId: string) => {
       setActiveProjectId(projectId);
+      setDraftingOnly(true);
       if (!data) {
         await loadData();
       }
@@ -222,8 +224,10 @@ export function App() {
     setError(null);
     setUploadBanner(null);
     setSelectedCell(null);
+    setDraftingOnly(false);
     try {
       const next = await resetSampleWorkspace();
+      setActiveProjectId("PRJ-2026-IT");
       setData(next);
       setActiveTab("matrix");
     } catch (err) {
@@ -241,6 +245,7 @@ export function App() {
       setSelectedCell(null);
       try {
         const next = await activateRfx(draft, activeProjectId ?? undefined);
+        setDraftingOnly(false);
         setData(next);
         setActiveTab("matrix");
         void loadProjects();
@@ -403,7 +408,7 @@ export function App() {
                   1 USD = ₹{data.fx_rates.USD} · 1 EUR = ₹{data.fx_rates.EUR} ({data.fx_rates.rate_date})
                 </Badge>
               )}
-              {view === "workspace" && data && data.vendors.length > 0 && (
+              {view === "workspace" && !draftingOnly && data && data.vendors.length > 0 && (
                 <Tooltip label="Clear all vendors to run a live upload demo from a blank table">
                   <Button
                     size="xs"
@@ -418,8 +423,9 @@ export function App() {
                 </Tooltip>
               )}
               {view === "workspace" &&
+                !draftingOnly &&
                 data &&
-                (data.vendors.length === 0 || data.rfx.rfx_id !== "RFX-2026-IT-001") && (
+                (data.vendors.length === 0 || data.rfx.rfx_id !== "RFX-2026-ITHW-042") && (
                   <Button
                     size="xs"
                     variant="light"
@@ -431,7 +437,7 @@ export function App() {
                     Load 5-Vendor Sample
                   </Button>
                 )}
-              {view === "workspace" && (
+              {view === "workspace" && !draftingOnly && (
                 <>
                   <Button
                     size="xs"
@@ -520,30 +526,47 @@ export function App() {
             {/* Active Tender Context Strip */}
             <Paper withBorder px="sm" py="xs" radius="md" bg="var(--bl-surface)">
               <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-                <Group gap="xs" wrap="wrap">
-                  <Badge variant="outline" color="gray" size="sm" className="mono-ref">
-                    {data.rfx.rfx_id}
-                  </Badge>
-                  <Text size="sm" fw={600}>
-                    {data.rfx.title}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    · Delivery: {data.rfx.delivery_location} · {data.rfx.lines.length} lines
-                  </Text>
-                  {data.rfx.rfx_id === "RFX-2026-IT-001" && (
-                    <Badge variant="dot" color="gray" size="xs">
-                      Synthetic Sample Tender
+                {draftingOnly ? (
+                  <Group gap="xs" wrap="wrap">
+                    <Badge variant="light" color="indigo" size="sm" className="mono-ref">
+                      {activeProjectId ?? "New Project"}
                     </Badge>
-                  )}
-                </Group>
-                <Button
-                  size="xs"
-                  variant="subtle"
-                  leftSection={<IconPlus size={13} />}
-                  onClick={() => setActiveTab("copilot")}
-                >
-                  New RFx in Co-pilot
-                </Button>
+                    <Text size="sm" fw={600}>
+                      Drafting New RFx
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      · Generate or edit your RFx below, then click &quot;Use as Active RFx&quot; to
+                      open its comparison matrix.
+                    </Text>
+                  </Group>
+                ) : (
+                  <>
+                    <Group gap="xs" wrap="wrap">
+                      <Badge variant="outline" color="gray" size="sm" className="mono-ref">
+                        {data.rfx.rfx_id}
+                      </Badge>
+                      <Text size="sm" fw={600}>
+                        {data.rfx.title}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        · Delivery: {data.rfx.delivery_location} · {data.rfx.lines.length} lines
+                      </Text>
+                      {data.rfx.rfx_id === "RFX-2026-ITHW-042" && (
+                        <Badge variant="dot" color="gray" size="xs">
+                          Synthetic Sample Tender
+                        </Badge>
+                      )}
+                    </Group>
+                    <Button
+                      size="xs"
+                      variant="subtle"
+                      leftSection={<IconPlus size={13} />}
+                      onClick={() => setActiveTab("copilot")}
+                    >
+                      New RFx in Co-pilot
+                    </Button>
+                  </>
+                )}
               </Group>
             </Paper>
 
@@ -561,13 +584,17 @@ export function App() {
             <Tabs value={activeTab} onChange={(v) => setActiveTab(v || "matrix")}>
             <Group justify="space-between" align="center" mb="sm" wrap="wrap" gap="sm">
               <Tabs.List>
-                <Tabs.Tab value="matrix" leftSection={<IconTable size={15} />}>
+                <Tabs.Tab value="matrix" leftSection={<IconTable size={15} />} disabled={draftingOnly}>
                   Comparison Matrix ({data.rfx.lines.length} lines · {data.vendors.length} vendors)
                 </Tabs.Tab>
-                <Tabs.Tab value="questionnaire" leftSection={<IconChecklist size={15} />}>
+                <Tabs.Tab
+                  value="questionnaire"
+                  leftSection={<IconChecklist size={15} />}
+                  disabled={draftingOnly}
+                >
                   Questionnaire & Terms
                 </Tabs.Tab>
-                <Tabs.Tab value="analyst" leftSection={<IconSparkles size={15} />}>
+                <Tabs.Tab value="analyst" leftSection={<IconSparkles size={15} />} disabled={draftingOnly}>
                   Analyst Agent
                 </Tabs.Tab>
                 <Tabs.Tab value="copilot" leftSection={<IconWand size={15} />}>

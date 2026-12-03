@@ -8,10 +8,11 @@ import tempfile
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from app.api.guardrails import require_llm_access
 from app.services.analyst import export_sql_to_csv, run_analyst
 from app.services.pipeline import ProcessedVendor, process_vendor
 from app.services.rfx_copilot import RfxDraft, draft_rfx_from_prompt, generate_outbox_emls
@@ -99,7 +100,7 @@ def confirm_equivalent(req: ConfirmEquivalentRequest) -> dict:
     raise HTTPException(status_code=404, detail="Vendor or line not found")
 
 
-@router.post("/vendors/upload")
+@router.post("/vendors/upload", dependencies=[Depends(require_llm_access)])
 async def upload_vendor_quote(
     vendor_id: Annotated[str, Form(...)],
     vendor_name: Annotated[str, Form(...)],
@@ -131,7 +132,7 @@ class AnalystQuestionRequest(BaseModel):
     question: str
 
 
-@router.post("/analyst/query")
+@router.post("/analyst/query", dependencies=[Depends(require_llm_access)])
 def analyst_query(req: AnalystQuestionRequest) -> dict:
     if not req.question.strip():
         raise HTTPException(status_code=400, detail="Question cannot be empty")
@@ -163,7 +164,7 @@ class RfxDraftRequest(BaseModel):
     existing: RfxDraft | None = None
 
 
-@router.post("/rfx/draft")
+@router.post("/rfx/draft", dependencies=[Depends(require_llm_access)])
 def rfx_draft(req: RfxDraftRequest) -> dict:
     if not req.prompt.strip():
         raise HTTPException(status_code=400, detail="Prompt cannot be empty")

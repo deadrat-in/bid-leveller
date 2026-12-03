@@ -50,14 +50,14 @@ export function QuestionnairePanel({ questions, vendors }: QuestionnairePanelPro
     <Stack gap="lg">
       {/* Commercial Terms Summary */}
       <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
-        <Box px="md" py="sm" bg="gray.0" style={{ borderBottom: "1px solid #e2e8f0" }}>
+        <Box px="md" py="sm" bg="var(--bl-surface-muted)" style={{ borderBottom: "1px solid var(--bl-border)" }}>
           <Text fw={700} size="sm">
             Commercial Terms & Validity
           </Text>
         </Box>
         <ScrollArea type="auto">
           <Table withColumnBorders verticalSpacing="xs" horizontalSpacing="sm" fz="xs" style={{ minWidth: 960 }}>
-            <Table.Thead bg="gray.0">
+            <Table.Thead bg="var(--bl-surface-muted)">
               <Table.Tr>
                 <Table.Th w={180}>Term</Table.Th>
                 {vendors.map((v) => (
@@ -157,14 +157,14 @@ export function QuestionnairePanel({ questions, vendors }: QuestionnairePanelPro
 
       {/* Compliance Questionnaire */}
       <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
-        <Box px="md" py="sm" bg="gray.0" style={{ borderBottom: "1px solid #e2e8f0" }}>
+        <Box px="md" py="sm" bg="var(--bl-surface-muted)" style={{ borderBottom: "1px solid var(--bl-border)" }}>
           <Text fw={700} size="sm">
             Vendor Compliance Questionnaire
           </Text>
         </Box>
         <ScrollArea type="auto">
           <Table withColumnBorders verticalSpacing="xs" horizontalSpacing="xs" fz="xs" style={{ tableLayout: "fixed", width: "100%", overflowWrap: "anywhere" }}>
-            <Table.Thead bg="gray.0">
+            <Table.Thead bg="var(--bl-surface-muted)">
               <Table.Tr>
                 <Table.Th w="22%">Question</Table.Th>
                 {vendors.map((v) => (

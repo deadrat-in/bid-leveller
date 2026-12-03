@@ -7,6 +7,33 @@
   --bl-ink-secondary: #475569;
   --bl-accent: #1d4ed8;
   --bl-accent-soft: #eff6ff;
+  --bl-hover-bg: #f8fafc;
+  --bl-hover-border: #cbd5e1;
+  --bl-selected-border: #93c5fd;
+  --bl-lowest-bg: #f0fdf4;
+  --bl-lowest-hover: #dcfce7;
+  --bl-lowest-border: #bbf7d0;
+  --bl-scroll-thumb: #cbd5e1;
+  --bl-scroll-thumb-hover: #94a3b8;
+}
+
+:root[data-mantine-color-scheme="dark"] {
+  --bl-bg: #0f172a;
+  --bl-surface: #1e293b;
+  --bl-surface-muted: #172033;
+  --bl-border: #334155;
+  --bl-ink: #f8fafc;
+  --bl-ink-secondary: #94a3b8;
+  --bl-accent: #60a5fa;
+  --bl-accent-soft: rgba(59, 130, 246, 0.16);
+  --bl-hover-bg: #263449;
+  --bl-hover-border: #475569;
+  --bl-selected-border: #3b82f6;
+  --bl-lowest-bg: rgba(16, 185, 129, 0.14);
+  --bl-lowest-hover: rgba(16, 185, 129, 0.22);
+  --bl-lowest-border: rgba(52, 211, 153, 0.35);
+  --bl-scroll-thumb: #475569;
+  --bl-scroll-thumb-hover: #64748b;
 }
 
 html,
@@ -46,12 +73,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--bl-scroll-thumb);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--bl-scroll-thumb-hover);
 }
 
 .comparison-cell-btn {
@@ -62,24 +89,25 @@ body {
   border-radius: 6px;
   padding: 8px 10px;
   cursor: pointer;
+  color: inherit;
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .comparison-cell-btn:hover {
-  background-color: #f8fafc;
-  border-color: #cbd5e1;
+  background-color: var(--bl-hover-bg);
+  border-color: var(--bl-hover-border);
 }
 
 .comparison-cell-btn[data-selected="true"] {
   background-color: var(--bl-accent-soft);
-  border-color: #93c5fd;
+  border-color: var(--bl-selected-border);
 }
 
 .comparison-cell-btn[data-lowest="true"] {
-  background-color: #f0fdf4;
-  border-color: #bbf7d0;
+  background-color: var(--bl-lowest-bg);
+  border-color: var(--bl-lowest-border);
 }
 
 .comparison-cell-btn[data-lowest="true"]:hover {
-  background-color: #dcfce7;
+  background-color: var(--bl-lowest-hover);
 }

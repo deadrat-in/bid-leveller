@@ -45,7 +45,7 @@ function ChartCard({ chart }: { chart: AnalystChartSpec }) {
   );
 
   return (
-    <Paper withBorder p="sm" radius="md" bg="gray.0">
+    <Paper withBorder p="sm" radius="md" bg="var(--bl-surface-muted)">
       <Group justify="space-between" mb="xs">
         <Group gap={6}>
           <IconChartBar size={16} color="var(--mantine-color-indigo-6)" />
@@ -125,7 +125,7 @@ export function AnalystPanel() {
 
   return (
     <Stack gap="md">
-      <Paper withBorder p="md" radius="md" bg="white">
+      <Paper withBorder p="md" radius="md" bg="var(--bl-surface)">
         <Stack gap="sm">
           <Group justify="space-between" wrap="wrap">
             <Group gap="xs">
@@ -184,7 +184,7 @@ export function AnalystPanel() {
       </Paper>
 
       {history.map((item, idx) => (
-        <Paper key={`${item.question}-${idx}`} withBorder p="md" radius="md" bg="white">
+        <Paper key={`${item.question}-${idx}`} withBorder p="md" radius="md" bg="var(--bl-surface)">
           <Stack gap="sm">
             <Group justify="space-between" wrap="wrap">
               <Text fw={700} size="sm" c="indigo.8">

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ActionIcon,
   Alert,
   Badge,
   Box,
@@ -16,15 +17,20 @@ import {
   Text,
   TextInput,
   Title,
+  Tooltip,
+  useComputedColorScheme,
+  useMantineColorScheme,
 } from "@mantine/core";
 import {
   IconAlertCircle,
   IconChecklist,
   IconCurrencyRupee,
   IconMessageQuestion,
+  IconMoon,
   IconRefresh,
   IconSearch,
   IconSparkles,
+  IconSun,
   IconTable,
   IconUpload,
   IconWand,
@@ -40,6 +46,8 @@ import { UploadVendorModal } from "./components/UploadVendorModal";
 import type { ComparisonResponse, NormalisedLine, ProcessedVendor, RfxLine } from "./types/bid";
 
 export function App() {
+  const { setColorScheme } = useMantineColorScheme();
+  const computedColorScheme = useComputedColorScheme("light", { getInitialValueInEffect: true });
   const [data, setData] = useState<ComparisonResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -217,7 +225,7 @@ export function App() {
     <Box mih="100vh" bg="var(--bl-bg)">
       {/* Top Application Bar */}
       <Box
-        bg="white"
+        bg="var(--bl-surface)"
         style={{ borderBottom: "1px solid var(--bl-border)" }}
         py="sm"
         px="md"
@@ -271,6 +279,16 @@ export function App() {
               >
                 Upload Quote
               </Button>
+              <Tooltip label={computedColorScheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+                <ActionIcon
+                  variant="default"
+                  size="md"
+                  aria-label="Toggle colour scheme"
+                  onClick={() => setColorScheme(computedColorScheme === "dark" ? "light" : "dark")}
+                >
+                  {computedColorScheme === "dark" ? <IconSun size={15} /> : <IconMoon size={15} />}
+                </ActionIcon>
+              </Tooltip>
             </Group>
           </Group>
         </Container>
@@ -332,7 +350,7 @@ export function App() {
             <Tabs.Panel value="matrix">
               <Stack gap="sm">
                 {/* Filter & Comparison Controls */}
-                <Paper withBorder p="xs" radius="md" bg="white">
+                <Paper withBorder p="xs" radius="md" bg="var(--bl-surface)">
                   <Group justify="space-between" align="center" wrap="wrap" gap="sm">
                     <Group gap="xs" wrap="wrap">
                       <TextInput

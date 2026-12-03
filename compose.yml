@@ -20,7 +20,7 @@ services:
     volumes:
       - ./backend:/app:Z
       - ./dataset:/dataset:ro,Z
-      - backend_cache:/app/.cache
+      - backend_cache:/app/.cache:Z
     depends_on:
       docling-serve:
         condition: service_healthy

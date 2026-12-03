@@ -102,6 +102,13 @@ The synthetic dataset ships with ground truth, so extraction accuracy is measure
 - Spec equivalence is a flagged judgement for the buyer to confirm, not an automatic decision.
 - Handwriting and very low quality photos are flagged as needs review, not solved.
 
+## Not built, next
+
+- **CI prompt regression evals:** Wrap `app.eval` in `promptfoo` (or similar) to catch extraction/matching regressions on prompt or model changes.
+- **Tracing & observability:** Add Langfuse or OpenTelemetry tracing plus LLM-judge scoring for the analyst's written answers.
+- **Multi-category support:** Generalise spec attribute schemas and normalisation rules beyond IT hardware.
+- **Real email & vendor portal:** Replace the `.eml` outbox and manual upload with inbound SMTP/IMAP parsing and a vendor response link.
+
 ## Licence
 
 To be decided.

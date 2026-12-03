@@ -47,8 +47,8 @@ Python, FastAPI, React, Docling, LiteLLM, a structured-output library (Instructo
 
 - [x] Repo skeleton and Docling smoke test
 - [x] Synthetic dataset with ground truth
-- [ ] Ingestion and extraction
-- [ ] Normalisation and extraction eval
+- [x] Ingestion and extraction
+- [x] Normalisation and extraction eval
 - [ ] Comparison view with provenance and confidence
 - [ ] Analyst agent
 - [ ] RFx co-pilot and outbox
@@ -60,7 +60,7 @@ To be filled in once the app exists. This section must contain exact, tested com
 
 ## Evaluation
 
-The synthetic dataset ships with ground truth, so extraction accuracy is measured, not claimed. The latest eval report will be linked here, including a hold-out vendor that was never used for tuning.
+The synthetic dataset ships with ground truth, so extraction accuracy is measured, not claimed. See the latest evaluation report in [EVAL_REPORT.md](EVAL_REPORT.md), including the hold-out vendor (`V5_HOLDOUT`) scored separately.
 
 ## Known limits
 

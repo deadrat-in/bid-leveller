@@ -16,7 +16,7 @@ services:
     ports:
       - "8000:8000"
     env_file:
-      - .env.example
+      - .env
     volumes:
       - ./backend:/app:Z
       - ./dataset:/dataset:ro,Z

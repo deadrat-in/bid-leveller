@@ -124,4 +124,4 @@ Decision: No client or employer material in the repo. The original brief is kept
 ## Open questions
 
 - Licence (placeholder in README).
-- Which LLM provider and model for each role (extraction, vision, analyst). Make configurable by environment variable, record the choice here once made.
+- Which LLM provider and model for each role (extraction, vision, analyst): Configured via environment variables (`EXTRACTION_MODEL`, `VISION_MODEL`, `ANALYST_MODEL`, `LITELLM_API_BASE`, `LITELLM_API_KEY`). Default test configuration uses `openai/gpt-6-luna` via `https://litellm.kolofon.ai`.

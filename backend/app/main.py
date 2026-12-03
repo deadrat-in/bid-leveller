@@ -2,6 +2,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.api.routes import router as bids_router
+
 app = FastAPI(
     title="Bid Leveller",
     description="Turn messy vendor quotes into one trustworthy, queryable comparison.",
@@ -15,6 +17,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(bids_router)
 
 
 class HealthResponse(BaseModel):

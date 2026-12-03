@@ -132,6 +132,13 @@ Alternatives rejected: promptfoo and deepeval (generic prompt and LLM-judge eval
 Consequence: No prompt regression suite in CI and no hosted traces. Structured LLM responses are cached on disk (`LLM_CACHE_DIR`) and analyst tool calls (SQL queries and chart specs) are returned to the UI, while full request/token tracing is not yet built.
 Next steps: wrap the eval in promptfoo for CI regression, add Langfuse or OpenTelemetry tracing, add LLM-judge metrics for the analyst's written answers.
 
+## D16: Project -> RFx hierarchy and skipping per-project RAG for MVP
+Status: accepted
+Context: Opening straight into a 30-line x 5-vendor matrix made the app look single-purpose. Grouping tenders as Projects -> RFx rounds gives a natural multi-project UX, and raises the question of whether each project's documents should be vectorised (RAG) for the co-pilot.
+Decision: Use a lightweight Welcome -> Project -> RFx Hub in-memory workspace, and skip per-project RAG / vectorisation for MVP. Structured comparison data is queried deterministically via DuckDB SQL, and the RFx Co-pilot operates directly on the active RFx draft.
+Alternatives rejected: Building a vector database and chunking/embedding pipeline per project (adds infrastructure, latency, and retrieval tuning overhead not needed for MVP).
+Consequence: Each project is isolated and reusable, while cross-document semantic retrieval across historical project attachments is deferred.
+
 ## Deliberately left out
 
 - Vendor portal and vendor-side UX
@@ -142,6 +149,7 @@ Next steps: wrap the eval in promptfoo for CI regression, add Langfuse or OpenTe
 - Handwriting recognition
 - Contract and legal clause analysis
 - Automatic price adjustment for warranty or spec differences
+- Per-project RAG / vectorised document store for the co-pilot
 
 ## Open questions
 

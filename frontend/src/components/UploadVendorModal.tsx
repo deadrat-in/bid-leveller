@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Button, FileInput, Group, Modal, Stack, Text, TextInput } from "@mantine/core";
 import { IconAlertCircle, IconUpload } from "@tabler/icons-react";
 import { uploadVendorQuote } from "../api/client";
@@ -6,16 +6,29 @@ import type { ProcessedVendor } from "../types/bid";
 
 interface UploadVendorModalProps {
   opened: boolean;
+  suggestedVendorId?: string;
   onClose: () => void;
   onUploaded: (vendor: ProcessedVendor) => void;
 }
 
-export function UploadVendorModal({ opened, onClose, onUploaded }: UploadVendorModalProps) {
-  const [vendorId, setVendorId] = useState("");
+export function UploadVendorModal({
+  opened,
+  suggestedVendorId = "V6",
+  onClose,
+  onUploaded,
+}: UploadVendorModalProps) {
+  const [vendorId, setVendorId] = useState(suggestedVendorId);
   const [vendorName, setVendorName] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (opened) {
+      setVendorId((prev) => prev || suggestedVendorId);
+      setError(null);
+    }
+  }, [opened, suggestedVendorId]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -40,17 +53,26 @@ export function UploadVendorModal({ opened, onClose, onUploaded }: UploadVendorM
   }
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Upload Vendor Quote" size="md">
+    <Modal opened={opened} onClose={submitting ? () => {} : onClose} title="Upload Vendor Quote" size="md">
       <form onSubmit={handleSubmit}>
         <Stack gap="sm">
           <Text size="xs" c="dimmed">
             Upload a PDF, Word (.docx), Excel (.xlsx), email (.eml/.txt), or image quote. It will be
-            extracted, normalised, and added to the comparison matrix.
+            extracted, normalised, and matched against the active RFx lines.
           </Text>
 
           {error && (
             <Alert color="red" icon={<IconAlertCircle size={16} />}>
               <Text size="xs">{error}</Text>
+            </Alert>
+          )}
+
+          {submitting && (
+            <Alert color="indigo" variant="light">
+              <Text size="xs">
+                Running live pipeline: parsing document → extracting verbatim claims → normalising
+                packs, currency &amp; GST → matching specs to RFx lines...
+              </Text>
             </Alert>
           )}
 

@@ -28,7 +28,14 @@ VENDOR_DIRS = {
     "V5_HOLDOUT": ("V5_Pinnacle_InfraTech_HOLDOUT", "Pinnacle InfraTech Pvt Ltd"),
 }
 
-_STATE: dict[str, object] = {"rfx": None, "vendors": []}
+SAMPLE_PROJECT_ID = "PRJ-2026-IT"
+SAMPLE_RFX_ID = "RFX-2026-IT-001"
+
+_STATE: dict[str, object] = {
+    "projects": {},
+    "active_project_id": None,
+    "active_rfx_id": None,
+}
 
 
 def _dataset_root() -> Path:
@@ -42,10 +49,24 @@ def _db_path() -> Path:
     return Path(os.getenv("LLM_CACHE_DIR", "/app/.cache/llm")).parent / "bids.duckdb"
 
 
-def _ensure_loaded() -> tuple[dict, list[ProcessedVendor]]:
-    if _STATE["rfx"] is not None and _STATE["vendors"]:
-        return _STATE["rfx"], _STATE["vendors"]  # type: ignore[return-value]
+def _fx_rates() -> dict:
+    return {
+        "INR": 1.0,
+        "USD": float(os.getenv("FX_USD_TO_INR", "84.50")),
+        "EUR": float(os.getenv("FX_EUR_TO_INR", "91.20")),
+        "rate_date": os.getenv("FX_RATE_DATE", "2026-12-03"),
+    }
 
+
+def _comparison_payload(rfx_spec: dict, vendors: list[ProcessedVendor]) -> dict:
+    return {
+        "rfx": rfx_spec,
+        "fx_rates": _fx_rates(),
+        "vendors": [v.model_dump(mode="json") for v in vendors],
+    }
+
+
+def _load_sample_workspace() -> tuple[dict, list[ProcessedVendor]]:
     root = _dataset_root()
     rfx_spec = json.loads((root / "rfx" / "rfx_specification.json").read_text())
     vendors: list[ProcessedVendor] = []
@@ -60,25 +81,162 @@ def _ensure_loaded() -> tuple[dict, list[ProcessedVendor]]:
         )
         vendors.append(pv)
 
+    projects: dict = _STATE["projects"]  # type: ignore[assignment]
+    sample_rfx_id = rfx_spec.get("rfx_id", SAMPLE_RFX_ID)
+    projects[SAMPLE_PROJECT_ID] = {
+        "project_id": SAMPLE_PROJECT_ID,
+        "name": "Q4 Corporate IT Refresh",
+        "description": (
+            "Synthetic sample project for Bengaluru & Chennai campus hardware procurement."
+        ),
+        "is_sample": True,
+        "rfxs": {
+            sample_rfx_id: {
+                "rfx": rfx_spec,
+                "vendors": vendors,
+            }
+        },
+    }
+    _STATE["active_project_id"] = SAMPLE_PROJECT_ID
+    _STATE["active_rfx_id"] = sample_rfx_id
     build_duckdb(vendors, rfx_spec, _db_path())
-    _STATE["rfx"] = rfx_spec
-    _STATE["vendors"] = vendors
     return rfx_spec, vendors
+
+
+def _ensure_projects_loaded() -> dict[str, dict]:
+    projects: dict[str, dict] = _STATE["projects"]  # type: ignore[assignment]
+    if not projects:
+        _load_sample_workspace()
+    return projects
+
+
+def _get_active_entry() -> tuple[dict, dict]:
+    projects = _ensure_projects_loaded()
+    pid = _STATE["active_project_id"] or SAMPLE_PROJECT_ID
+    if pid not in projects:
+        pid = next(iter(projects))
+        _STATE["active_project_id"] = pid
+    project = projects[pid]
+    rfxs: dict[str, dict] = project["rfxs"]
+    rid = _STATE["active_rfx_id"]
+    if not rid or rid not in rfxs:
+        rid = next(iter(rfxs))
+        _STATE["active_rfx_id"] = rid
+    return project, rfxs[rid]
+
+
+def _ensure_loaded() -> tuple[dict, list[ProcessedVendor]]:
+    _, entry = _get_active_entry()
+    return entry["rfx"], entry["vendors"]
+
+
+def _serialize_project(project: dict) -> dict:
+    rfx_list = []
+    for rfx_id, entry in project["rfxs"].items():
+        rfx = entry["rfx"]
+        vendors: list[ProcessedVendor] = entry["vendors"]
+        rfx_list.append(
+            {
+                "rfx_id": rfx_id,
+                "title": rfx.get("title", rfx_id),
+                "delivery_location": rfx.get("delivery_location", ""),
+                "line_count": len(rfx.get("lines", [])),
+                "vendor_count": len(vendors),
+                "is_sample": rfx_id == SAMPLE_RFX_ID,
+            }
+        )
+    return {
+        "project_id": project["project_id"],
+        "name": project["name"],
+        "description": project.get("description", ""),
+        "is_sample": bool(project.get("is_sample", False)),
+        "rfxs": rfx_list,
+    }
+
+
+@router.get("/projects")
+def list_projects() -> dict:
+    projects = _ensure_projects_loaded()
+    return {
+        "active_project_id": _STATE["active_project_id"],
+        "active_rfx_id": _STATE["active_rfx_id"],
+        "projects": [_serialize_project(p) for p in projects.values()],
+    }
+
+
+class CreateProjectRequest(BaseModel):
+    name: str
+    description: str = ""
+
+
+@router.post("/projects")
+def create_project(req: CreateProjectRequest) -> dict:
+    name = req.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Project name cannot be empty")
+    projects = _ensure_projects_loaded()
+    idx = len(projects) + 1
+    project_id = f"PRJ-2026-{idx:02d}"
+    while project_id in projects:
+        idx += 1
+        project_id = f"PRJ-2026-{idx:02d}"
+
+    projects[project_id] = {
+        "project_id": project_id,
+        "name": name,
+        "description": req.description.strip(),
+        "is_sample": False,
+        "rfxs": {},
+    }
+    _STATE["active_project_id"] = project_id
+    return _serialize_project(projects[project_id])
+
+
+@router.post("/projects/{project_id}/rfxs/{rfx_id}/select")
+def select_project_rfx(project_id: str, rfx_id: str) -> dict:
+    projects = _ensure_projects_loaded()
+    project = projects.get(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    entry = project["rfxs"].get(rfx_id)
+    if not entry:
+        raise HTTPException(status_code=404, detail="RFx not found in project")
+    _STATE["active_project_id"] = project_id
+    _STATE["active_rfx_id"] = rfx_id
+    build_duckdb(entry["vendors"], entry["rfx"], _db_path())
+    return _comparison_payload(entry["rfx"], entry["vendors"])
 
 
 @router.get("/comparison")
 def get_comparison() -> dict:
     rfx_spec, vendors = _ensure_loaded()
-    return {
-        "rfx": rfx_spec,
-        "fx_rates": {
-            "INR": 1.0,
-            "USD": float(os.getenv("FX_USD_TO_INR", "84.50")),
-            "EUR": float(os.getenv("FX_EUR_TO_INR", "91.20")),
-            "rate_date": os.getenv("FX_RATE_DATE", "2026-12-03"),
-        },
-        "vendors": [v.model_dump(mode="json") for v in vendors],
-    }
+    return _comparison_payload(rfx_spec, vendors)
+
+
+@router.post("/workspace/clear-vendors")
+def clear_vendors() -> dict:
+    _, entry = _get_active_entry()
+    entry["vendors"] = []
+    build_duckdb([], entry["rfx"], _db_path())
+    return _comparison_payload(entry["rfx"], [])
+
+
+@router.post("/workspace/reset-sample")
+def reset_sample_workspace() -> dict:
+    rfx_spec, vendors = _load_sample_workspace()
+    return _comparison_payload(rfx_spec, vendors)
+
+
+@router.delete("/vendors/{vendor_id}")
+def delete_vendor(vendor_id: str) -> dict:
+    _, entry = _get_active_entry()
+    vendors: list[ProcessedVendor] = entry["vendors"]
+    remaining = [v for v in vendors if v.vendor_id != vendor_id]
+    if len(remaining) == len(vendors):
+        raise HTTPException(status_code=404, detail="Vendor not found")
+    entry["vendors"] = remaining
+    build_duckdb(remaining, entry["rfx"], _db_path())
+    return _comparison_payload(entry["rfx"], remaining)
 
 
 class ConfirmEquivalentRequest(BaseModel):
@@ -106,7 +264,9 @@ async def upload_vendor_quote(
     vendor_name: Annotated[str, Form(...)],
     file: Annotated[UploadFile, File(...)],
 ) -> dict:
-    rfx_spec, vendors = _ensure_loaded()
+    _, entry = _get_active_entry()
+    rfx_spec = entry["rfx"]
+    vendors: list[ProcessedVendor] = entry["vendors"]
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing filename")
 
@@ -123,7 +283,7 @@ async def upload_vendor_quote(
         )
 
     vendors = [v for v in vendors if v.vendor_id != vendor_id] + [pv]
-    _STATE["vendors"] = vendors
+    entry["vendors"] = vendors
     build_duckdb(vendors, rfx_spec, _db_path())
     return pv.model_dump(mode="json")
 
@@ -184,3 +344,23 @@ def rfx_send(req: RfxSendRequest) -> dict:
     outbox_dir = Path(os.getenv("LLM_CACHE_DIR", "/app/.cache/llm")).parent / "outbox"
     files = generate_outbox_emls(req.draft, req.vendor_emails, outbox_dir)
     return {"count": len(files), "outbox_dir": str(outbox_dir), "files": files}
+
+
+@router.post("/rfx/activate")
+def rfx_activate(draft: RfxDraft, project_id: str | None = None) -> dict:
+    if not draft.lines:
+        raise HTTPException(status_code=400, detail="RFx must have at least one line item")
+    projects = _ensure_projects_loaded()
+    pid = project_id or _STATE["active_project_id"] or SAMPLE_PROJECT_ID
+    project = projects.get(pid)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    rfx_spec = draft.model_dump(mode="json")
+    rfx_id = rfx_spec["rfx_id"]
+    vendors: list[ProcessedVendor] = []
+    project["rfxs"][rfx_id] = {"rfx": rfx_spec, "vendors": vendors}
+    _STATE["active_project_id"] = pid
+    _STATE["active_rfx_id"] = rfx_id
+    build_duckdb(vendors, rfx_spec, _db_path())
+    return _comparison_payload(rfx_spec, vendors)

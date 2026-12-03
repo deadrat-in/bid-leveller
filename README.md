@@ -104,6 +104,7 @@ The synthetic dataset ships with ground truth, so extraction accuracy is measure
 
 ## Not built, next
 
+- **Per-project RAG / vectorisation:** Index each project's RFx specifications, vendor attachments, and historical quotes in a vector store so the Co-pilot can retrieve across unstructured project context (deliberately skipped for MVP in favour of DuckDB SQL and direct RFx context).
 - **CI prompt regression evals:** Wrap `app.eval` in `promptfoo` (or similar) to catch extraction/matching regressions on prompt or model changes.
 - **Tracing & observability:** Add Langfuse or OpenTelemetry tracing plus LLM-judge scoring for the analyst's written answers.
 - **Multi-category support:** Generalise spec attribute schemas and normalisation rules beyond IT hardware.

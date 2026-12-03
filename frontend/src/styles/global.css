@@ -1,0 +1,85 @@
+:root {
+  --bl-bg: #f8fafc;
+  --bl-surface: #ffffff;
+  --bl-surface-muted: #f1f5f9;
+  --bl-border: #e2e8f0;
+  --bl-ink: #0f172a;
+  --bl-ink-secondary: #475569;
+  --bl-accent: #1d4ed8;
+  --bl-accent-soft: #eff6ff;
+}
+
+html,
+body {
+  background-color: var(--bl-bg);
+  color: var(--bl-ink);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: #dbeafe;
+  color: #1e3a8a;
+}
+
+:focus-visible {
+  outline: 2px solid var(--bl-accent);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono-ref {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Subtle custom scrollbars for dense matrix scrolling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bl-surface-muted);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.comparison-cell-btn {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.comparison-cell-btn:hover {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.comparison-cell-btn[data-selected="true"] {
+  background-color: var(--bl-accent-soft);
+  border-color: #93c5fd;
+}
+
+.comparison-cell-btn[data-lowest="true"] {
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.comparison-cell-btn[data-lowest="true"]:hover {
+  background-color: #dcfce7;
+}

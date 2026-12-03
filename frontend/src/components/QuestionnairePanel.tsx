@@ -1,0 +1,239 @@
+import {
+  Badge,
+  Box,
+  Paper,
+  ScrollArea,
+  Stack,
+  Table,
+  Text,
+  Tooltip,
+} from "@mantine/core";
+import { IconCheck, IconClockExclamation, IconX } from "@tabler/icons-react";
+import type { ProcessedVendor, RfxQuestion } from "../types/bid";
+
+interface QuestionnairePanelProps {
+  questions: RfxQuestion[];
+  vendors: ProcessedVendor[];
+}
+
+function statusBadge(status: "Pass" | "Fail" | "Partial" | "Missing") {
+  if (status === "Pass") {
+    return (
+      <Badge color="teal" variant="light" size="xs" leftSection={<IconCheck size={11} />}>
+        Pass
+      </Badge>
+    );
+  }
+  if (status === "Fail") {
+    return (
+      <Badge color="red" variant="filled" size="xs" leftSection={<IconX size={11} />}>
+        Fail
+      </Badge>
+    );
+  }
+  if (status === "Partial") {
+    return (
+      <Badge color="amber" variant="light" size="xs">
+        Partial
+      </Badge>
+    );
+  }
+  return (
+    <Badge color="gray" variant="light" size="xs">
+      Missing
+    </Badge>
+  );
+}
+
+export function QuestionnairePanel({ questions, vendors }: QuestionnairePanelProps) {
+  return (
+    <Stack gap="lg">
+      {/* Commercial Terms Summary */}
+      <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+        <Box px="md" py="sm" bg="gray.0" style={{ borderBottom: "1px solid #e2e8f0" }}>
+          <Text fw={700} size="sm">
+            Commercial Terms & Validity
+          </Text>
+        </Box>
+        <ScrollArea type="auto">
+          <Table withColumnBorders verticalSpacing="xs" horizontalSpacing="sm" fz="xs" style={{ minWidth: 960 }}>
+            <Table.Thead bg="gray.0">
+              <Table.Tr>
+                <Table.Th w={180}>Term</Table.Th>
+                {vendors.map((v) => (
+                  <Table.Th key={v.vendor_id}>{v.vendor_name}</Table.Th>
+                ))}
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              <Table.Tr>
+                <Table.Td fw={600}>Quote Currency</Table.Td>
+                {vendors.map((v) => (
+                  <Table.Td key={v.vendor_id}>{v.extraction.commercial_terms.currency}</Table.Td>
+                ))}
+              </Table.Tr>
+              <Table.Tr>
+                <Table.Td fw={600}>Valid Until</Table.Td>
+                {vendors.map((v) => {
+                  const t = v.extraction.commercial_terms;
+                  return (
+                    <Table.Td key={v.vendor_id}>
+                      <GroupCellExpired validUntil={t.valid_until} expired={t.expired} />
+                    </Table.Td>
+                  );
+                })}
+              </Table.Tr>
+              <Table.Tr>
+                <Table.Td fw={600}>GST Treatment</Table.Td>
+                {vendors.map((v) => {
+                  const t = v.extraction.commercial_terms;
+                  return (
+                    <Table.Td key={v.vendor_id}>
+                      {t.gst_included === true
+                        ? "Inclusive"
+                        : t.gst_included === false
+                          ? "Exclusive (extra)"
+                          : "Line-level / Unspecified"}
+                    </Table.Td>
+                  );
+                })}
+              </Table.Tr>
+              <Table.Tr>
+                <Table.Td fw={600}>Freight</Table.Td>
+                {vendors.map((v) => {
+                  const t = v.extraction.commercial_terms;
+                  return (
+                    <Table.Td key={v.vendor_id}>
+                      {t.freight_pct
+                        ? `${t.freight_pct}% extra`
+                        : t.freight_flat_inr
+                          ? `INR ${t.freight_flat_inr} flat`
+                          : "Included / Unspecified"}
+                    </Table.Td>
+                  );
+                })}
+              </Table.Tr>
+              <Table.Tr>
+                <Table.Td fw={600}>Volume Discount</Table.Td>
+                {vendors.map((v) => {
+                  const t = v.extraction.commercial_terms;
+                  const pct = Number(t.volume_discount_pct || 0);
+                  return (
+                    <Table.Td key={v.vendor_id}>
+                      {pct > 0 ? (
+                        <Text size="xs" fw={500} c="teal.8">
+                          {pct}%{t.volume_discount_excludes.length > 0 ? ` (excl. ${t.volume_discount_excludes.join(", ")})` : ""}
+                        </Text>
+                      ) : (
+                        "None stated"
+                      )}
+                    </Table.Td>
+                  );
+                })}
+              </Table.Tr>
+              <Table.Tr>
+                <Table.Td fw={600}>Payment Terms</Table.Td>
+                {vendors.map((v) => (
+                  <Table.Td key={v.vendor_id}>
+                    {v.extraction.commercial_terms.payment_terms || "Unspecified"}
+                  </Table.Td>
+                ))}
+              </Table.Tr>
+              <Table.Tr>
+                <Table.Td fw={600}>Delivery Lead Time</Table.Td>
+                {vendors.map((v) => (
+                  <Table.Td key={v.vendor_id}>
+                    {v.extraction.commercial_terms.delivery_lead_time || "Unspecified"}
+                  </Table.Td>
+                ))}
+              </Table.Tr>
+            </Table.Tbody>
+          </Table>
+        </ScrollArea>
+      </Paper>
+
+      {/* Compliance Questionnaire */}
+      <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+        <Box px="md" py="sm" bg="gray.0" style={{ borderBottom: "1px solid #e2e8f0" }}>
+          <Text fw={700} size="sm">
+            Vendor Compliance Questionnaire
+          </Text>
+        </Box>
+        <ScrollArea type="auto">
+          <Table withColumnBorders verticalSpacing="xs" horizontalSpacing="sm" fz="xs" style={{ minWidth: 960 }}>
+            <Table.Thead bg="gray.0">
+              <Table.Tr>
+                <Table.Th w={280}>Question</Table.Th>
+                {vendors.map((v) => (
+                  <Table.Th key={v.vendor_id}>{v.vendor_name}</Table.Th>
+                ))}
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {questions.map((q) => (
+                <Table.Tr key={q.q_id}>
+                  <Table.Td style={{ verticalAlign: "top" }}>
+                    <Stack gap={2}>
+                      <Text fw={600} size="xs" className="mono-ref" c="blue.8">
+                        {q.q_id} {q.mandatory ? "· Mandatory" : "· Optional"}
+                      </Text>
+                      <Text size="xs">{q.question}</Text>
+                      <Text size="xs" c="dimmed">
+                        Expected: {q.expected}
+                      </Text>
+                    </Stack>
+                  </Table.Td>
+                  {vendors.map((v) => {
+                    const ans = v.extraction.questionnaire.find((a) => a.question_id === q.q_id);
+                    if (!ans) {
+                      return (
+                        <Table.Td key={v.vendor_id} style={{ verticalAlign: "top" }}>
+                          {statusBadge("Missing")}
+                        </Table.Td>
+                      );
+                    }
+                    return (
+                      <Table.Td key={v.vendor_id} style={{ verticalAlign: "top" }}>
+                        <Stack gap={4}>
+                          {statusBadge(ans.status)}
+                          {ans.evidence && (
+                            <Text size="xs" lh={1.35}>
+                              {ans.evidence}
+                            </Text>
+                          )}
+                          {ans.source && (
+                            <Tooltip label={ans.source.excerpt || ans.source.location} multiline w={260}>
+                              <Text size="xs" c="dimmed" className="mono-ref" lineClamp={1}>
+                                {ans.source.file} ({ans.source.location})
+                              </Text>
+                            </Tooltip>
+                          )}
+                        </Stack>
+                      </Table.Td>
+                    );
+                  })}
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </ScrollArea>
+      </Paper>
+    </Stack>
+  );
+}
+
+function GroupCellExpired({ validUntil, expired }: { validUntil: string | null; expired: boolean }) {
+  if (!validUntil) return <Text size="xs" c="dimmed">Unspecified</Text>;
+  return (
+    <Box style={{ display: "flex", alignItems: "center", gap: 6 }}>
+      <Text size="xs" className="tabular-nums" c={expired ? "red.7" : undefined} fw={expired ? 600 : 400}>
+        {validUntil}
+      </Text>
+      {expired && (
+        <Badge color="red" variant="filled" size="xs" leftSection={<IconClockExclamation size={10} />}>
+          Expired
+        </Badge>
+      )}
+    </Box>
+  );
+}

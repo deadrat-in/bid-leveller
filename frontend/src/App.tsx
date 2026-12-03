@@ -1,33 +1,451 @@
-import { useEffect, useState } from "react";
-
-interface HealthState {
-  status: string;
-  service: string;
-  version: string;
-}
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Alert,
+  Badge,
+  Box,
+  Button,
+  Container,
+  Group,
+  Paper,
+  SegmentedControl,
+  Select,
+  Skeleton,
+  Stack,
+  Switch,
+  Tabs,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
+import {
+  IconAlertCircle,
+  IconChecklist,
+  IconCurrencyRupee,
+  IconMessageQuestion,
+  IconRefresh,
+  IconSearch,
+  IconTable,
+  IconUpload,
+} from "@tabler/icons-react";
+import { confirmEquivalent, fetchComparison } from "./api/client";
+import { ClarificationsDrawer } from "./components/ClarificationsDrawer";
+import { ComparisonTable, isLineComparableForVendor } from "./components/ComparisonTable";
+import { ProvenanceDrawer } from "./components/ProvenanceDrawer";
+import { QuestionnairePanel } from "./components/QuestionnairePanel";
+import { UploadVendorModal } from "./components/UploadVendorModal";
+import type { ComparisonResponse, NormalisedLine, ProcessedVendor, RfxLine } from "./types/bid";
 
 export function App() {
-  const [health, setHealth] = useState<HealthState | null>(null);
+  const [data, setData] = useState<ComparisonResponse | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch("/health")
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json() as Promise<HealthState>;
-      })
-      .then(setHealth)
-      .catch((err: Error) => setError(err.message));
+  // View controls
+  const [activeTab, setActiveTab] = useState<string>("matrix");
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [minWarranty, setMinWarranty] = useState<string>("0");
+  const [likeForLike, setLikeForLike] = useState(false);
+  const [needsAttentionOnly, setNeedsAttentionOnly] = useState(false);
+  const [taxMode, setTaxMode] = useState<string>("ex_gst");
+  const [rateMode, setRateMode] = useState<string>("line_total");
+
+  // Drawers & Modals
+  const [selectedCell, setSelectedCell] = useState<{
+    vendorId: string;
+    rfxLineId: string;
+  } | null>(null);
+  const [clarificationsOpen, setClarificationsOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetchComparison();
+      setData(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load comparison data");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const handleConfirmEquivalent = useCallback(
+    async (vendorId: string, rfxLineId: string, confirmed: boolean) => {
+      await confirmEquivalent(vendorId, rfxLineId, confirmed);
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          vendors: prev.vendors.map((v) =>
+            v.vendor_id !== vendorId
+              ? v
+              : {
+                  ...v,
+                  lines: v.lines.map((ln) =>
+                    ln.rfx_line_id !== rfxLineId
+                      ? ln
+                      : { ...ln, buyer_confirmed_equivalent: confirmed }
+                  ),
+                }
+          ),
+        };
+      });
+    },
+    []
+  );
+
+  const handleUploadedVendor = useCallback((vendor: ProcessedVendor) => {
+    setData((prev) => {
+      if (!prev) return prev;
+      const others = prev.vendors.filter((v) => v.vendor_id !== vendor.vendor_id);
+      return { ...prev, vendors: [...others, vendor] };
+    });
+  }, []);
+
+  const categories = useMemo(() => {
+    if (!data) return [];
+    const set = new Set(data.rfx.lines.map((l) => l.category));
+    return Array.from(set).sort();
+  }, [data]);
+
+  const totalClarifications = useMemo(() => {
+    if (!data) return 0;
+    return data.vendors.reduce(
+      (acc, v) => acc + v.lines.filter((ln) => ln.needs_clarification || ln.clarification_draft).length,
+      0
+    );
+  }, [data]);
+
+  const filteredLines = useMemo(() => {
+    if (!data) return [];
+    const q = search.trim().toLowerCase();
+    const minW = Number(minWarranty) || 0;
+
+    return data.rfx.lines.filter((rfxLine) => {
+      if (categoryFilter !== "all" && rfxLine.category !== categoryFilter) return false;
+      if (
+        q &&
+        !rfxLine.line_id.toLowerCase().includes(q) &&
+        !rfxLine.item.toLowerCase().includes(q) &&
+        !rfxLine.spec.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+
+      const vendorLines = data.vendors.map((v) =>
+        v.lines.find((ln) => ln.rfx_line_id === rfxLine.line_id)
+      );
+
+      if (likeForLike) {
+        const allComparable = vendorLines.every((ln) => isLineComparableForVendor(ln));
+        if (!allComparable) return false;
+      }
+
+      if (minW > 0) {
+        const anyMeetsWarranty = vendorLines.some(
+          (ln) => (ln?.raw_claim?.specs.warranty_years ?? 0) >= minW
+        );
+        if (!anyMeetsWarranty) return false;
+      }
+
+      if (needsAttentionOnly) {
+        const anyNeedsAttention = vendorLines.some(
+          (ln) =>
+            ln &&
+            (ln.confidence === "needs_review" ||
+              ln.confidence === "assumed" ||
+              ln.needs_clarification ||
+              (ln.match_type === "equivalent" && !ln.buyer_confirmed_equivalent) ||
+              ln.match_type === "not_comparable" ||
+              !ln.quoted)
+        );
+        if (!anyNeedsAttention) return false;
+      }
+
+      return true;
+    });
+  }, [data, search, categoryFilter, minWarranty, likeForLike, needsAttentionOnly]);
+
+  const activeSelection = useMemo(() => {
+    if (!data || !selectedCell) return { vendor: null, line: null, rfxLine: null };
+    const vendor = data.vendors.find((v) => v.vendor_id === selectedCell.vendorId) ?? null;
+    const rfxLine = data.rfx.lines.find((l) => l.line_id === selectedCell.rfxLineId) ?? null;
+    const line =
+      vendor?.lines.find((ln) => ln.rfx_line_id === selectedCell.rfxLineId) ??
+      (rfxLine
+        ? {
+            rfx_line_id: rfxLine.line_id,
+            rfx_description: `${rfxLine.item} (${rfxLine.spec})`,
+            rfx_qty: rfxLine.qty,
+            quoted: false,
+            match_type: "missing" as const,
+            match_confidence: 0,
+            match_reason: null,
+            buyer_confirmed_equivalent: false,
+            normalized_unit_inr_ex_gst: null,
+            normalized_line_total_inr_ex_gst: null,
+            normalized_line_total_inr_incl_gst: null,
+            confidence: "needs_review" as const,
+            assumptions: [],
+            needs_clarification: false,
+            clarification_draft: null,
+            raw_claim: null,
+          }
+        : null);
+    return { vendor, line, rfxLine };
+  }, [data, selectedCell]);
+
+  const handleSelectCell = useCallback(
+    (vendor: ProcessedVendor, line: NormalisedLine, rfxLine: RfxLine) => {
+      setSelectedCell({ vendorId: vendor.vendor_id, rfxLineId: rfxLine.line_id });
+      void line;
+    },
+    []
+  );
+
   return (
-    <main style={{ fontFamily: "system-ui, sans-serif", maxWidth: 800, margin: "2rem auto", padding: "0 1rem" }}>
-      <h1>Bid Leveller</h1>
-      <p>Turn messy vendor quotes into one trustworthy, queryable comparison.</p>
-      <section style={{ padding: "1rem", border: "1px solid #ddd", borderRadius: 8 }}>
-        <strong>Backend status:</strong>{" "}
-        {health ? `${health.status} (${health.service} v${health.version})` : error ? `Error: ${error}` : "Checking..."}
-      </section>
-    </main>
+    <Box mih="100vh" bg="var(--bl-bg)">
+      {/* Top Application Bar */}
+      <Box
+        bg="white"
+        style={{ borderBottom: "1px solid var(--bl-border)" }}
+        py="sm"
+        px="md"
+      >
+        <Container size={1440} px={0}>
+          <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+            <Box>
+              <Group gap="xs" align="baseline">
+                <Title order={3} fw={700} style={{ letterSpacing: "-0.02em" }}>
+                  Bid Leveller
+                </Title>
+                {data && (
+                  <Text size="xs" c="dimmed" className="mono-ref">
+                    {data.rfx.rfx_id} · Synthetic Demo Data
+                  </Text>
+                )}
+              </Group>
+              {data && (
+                <Text size="xs" c="dimmed" mt={2}>
+                  {data.rfx.title} · Delivery: {data.rfx.delivery_location}
+                </Text>
+              )}
+            </Box>
+
+            <Group gap="xs" wrap="wrap">
+              {data && (
+                <Badge
+                  variant="light"
+                  color="gray"
+                  size="md"
+                  leftSection={<IconCurrencyRupee size={13} />}
+                  className="tabular-nums"
+                >
+                  1 USD = ₹{data.fx_rates.USD} · 1 EUR = ₹{data.fx_rates.EUR} ({data.fx_rates.rate_date})
+                </Badge>
+              )}
+              <Button
+                size="xs"
+                variant="default"
+                leftSection={<IconMessageQuestion size={14} />}
+                onClick={() => setClarificationsOpen(true)}
+                disabled={!data}
+              >
+                Clarifications ({totalClarifications})
+              </Button>
+              <Button
+                size="xs"
+                leftSection={<IconUpload size={14} />}
+                onClick={() => setUploadOpen(true)}
+                disabled={!data}
+              >
+                Upload Quote
+              </Button>
+            </Group>
+          </Group>
+        </Container>
+      </Box>
+
+      {/* Main Content */}
+      <Container size={1440} py="md" px="md">
+        {loading ? (
+          <Stack gap="md">
+            <Skeleton height={44} radius="md" />
+            <Skeleton height={520} radius="md" />
+          </Stack>
+        ) : error ? (
+          <Alert
+            color="red"
+            icon={<IconAlertCircle size={18} />}
+            title="Could not load comparison matrix"
+          >
+            <Stack gap="xs">
+              <Text size="sm">{error}</Text>
+              <Group>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  color="red"
+                  leftSection={<IconRefresh size={14} />}
+                  onClick={() => void loadData()}
+                >
+                  Retry
+                </Button>
+              </Group>
+            </Stack>
+          </Alert>
+        ) : data ? (
+          <Tabs value={activeTab} onChange={(v) => setActiveTab(v || "matrix")}>
+            <Group justify="space-between" align="center" mb="sm" wrap="wrap" gap="sm">
+              <Tabs.List>
+                <Tabs.Tab value="matrix" leftSection={<IconTable size={15} />}>
+                  Comparison Matrix ({data.rfx.lines.length} lines · {data.vendors.length} vendors)
+                </Tabs.Tab>
+                <Tabs.Tab value="questionnaire" leftSection={<IconChecklist size={15} />}>
+                  Questionnaire & Terms
+                </Tabs.Tab>
+              </Tabs.List>
+
+              <Text size="xs" c="dimmed">
+                Click any cell to inspect source provenance, assumptions, and equivalence.
+              </Text>
+            </Group>
+
+            <Tabs.Panel value="matrix">
+              <Stack gap="sm">
+                {/* Filter & Comparison Controls */}
+                <Paper withBorder p="xs" radius="md" bg="white">
+                  <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                    <Group gap="xs" wrap="wrap">
+                      <TextInput
+                        size="xs"
+                        placeholder="Search line ID, item, or spec..."
+                        leftSection={<IconSearch size={14} />}
+                        value={search}
+                        onChange={(e) => setSearch(e.currentTarget.value)}
+                        w={230}
+                      />
+                      <Select
+                        size="xs"
+                        w={160}
+                        value={categoryFilter}
+                        onChange={(val) => setCategoryFilter(val || "all")}
+                        data={[
+                          { value: "all", label: "All categories" },
+                          ...categories.map((c) => ({ value: c, label: c })),
+                        ]}
+                      />
+                      <Select
+                        size="xs"
+                        w={140}
+                        value={minWarranty}
+                        onChange={(val) => setMinWarranty(val || "0")}
+                        data={[
+                          { value: "0", label: "Any warranty" },
+                          { value: "3", label: "Min 3-yr warranty" },
+                          { value: "5", label: "Min 5-yr warranty" },
+                        ]}
+                      />
+                      <Switch
+                        size="xs"
+                        label="Like-for-like only"
+                        checked={likeForLike}
+                        onChange={(e) => setLikeForLike(e.currentTarget.checked)}
+                      />
+                      <Switch
+                        size="xs"
+                        label="Needs attention"
+                        checked={needsAttentionOnly}
+                        onChange={(e) => setNeedsAttentionOnly(e.currentTarget.checked)}
+                      />
+                    </Group>
+
+                    <Group gap="xs" wrap="wrap">
+                      <SegmentedControl
+                        size="xs"
+                        value={taxMode}
+                        onChange={setTaxMode}
+                        data={[
+                          { label: "Ex-GST", value: "ex_gst" },
+                          { label: "Incl-GST", value: "incl_gst" },
+                        ]}
+                      />
+                      <SegmentedControl
+                        size="xs"
+                        value={rateMode}
+                        onChange={setRateMode}
+                        data={[
+                          { label: "Line Total", value: "line_total" },
+                          { label: "Unit Rate", value: "unit_rate" },
+                        ]}
+                      />
+                    </Group>
+                  </Group>
+                </Paper>
+
+                <ComparisonTable
+                  rfxLines={filteredLines}
+                  vendors={data.vendors}
+                  inclGst={taxMode === "incl_gst"}
+                  showUnitRate={rateMode === "unit_rate"}
+                  likeForLike={likeForLike}
+                  selectedCell={selectedCell}
+                  onSelectCell={handleSelectCell}
+                />
+              </Stack>
+            </Tabs.Panel>
+
+            <Tabs.Panel value="questionnaire">
+              <QuestionnairePanel
+                questions={data.rfx.mandatory_questionnaire}
+                vendors={data.vendors}
+              />
+            </Tabs.Panel>
+          </Tabs>
+        ) : null}
+      </Container>
+
+      {/* Provenance & Inspection Drawer */}
+      <ProvenanceDrawer
+        opened={Boolean(selectedCell)}
+        onClose={() => setSelectedCell(null)}
+        vendor={activeSelection.vendor}
+        line={activeSelection.line}
+        rfxLine={activeSelection.rfxLine}
+        fxRates={
+          data?.fx_rates ?? {
+            INR: 1,
+            USD: 84.5,
+            EUR: 91.2,
+            rate_date: "2026-12-03",
+          }
+        }
+        onConfirmEquivalent={handleConfirmEquivalent}
+      />
+
+      {/* Clarifications Aggregator Drawer */}
+      {data && (
+        <ClarificationsDrawer
+          opened={clarificationsOpen}
+          onClose={() => setClarificationsOpen(false)}
+          vendors={data.vendors}
+          rfxLines={data.rfx.lines}
+          onInspectLine={handleSelectCell}
+        />
+      )}
+
+      {/* Upload Vendor Quote Modal */}
+      <UploadVendorModal
+        opened={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onUploaded={handleUploadedVendor}
+      />
+    </Box>
   );
 }

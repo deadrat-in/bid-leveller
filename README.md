@@ -49,7 +49,7 @@ Python, FastAPI, React, Docling, LiteLLM, a structured-output library (Instructo
 - [x] Synthetic dataset with ground truth
 - [x] Ingestion and extraction
 - [x] Normalisation and extraction eval
-- [ ] Comparison view with provenance and confidence
+- [x] Comparison view with provenance and confidence
 - [ ] Analyst agent
 - [ ] RFx co-pilot and outbox
 - [ ] Deployment

@@ -1,1 +1,1 @@
-{"root":["./src/App.tsx","./src/main.tsx"],"version":"5.7.2"}
+{"root":["./src/App.tsx","./src/main.tsx","./src/api/client.ts","./src/components/ClarificationsDrawer.tsx","./src/components/ComparisonTable.tsx","./src/components/ProvenanceDrawer.tsx","./src/components/QuestionnairePanel.tsx","./src/components/UploadVendorModal.tsx","./src/types/bid.ts"],"version":"5.7.2"}

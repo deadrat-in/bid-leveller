@@ -27,9 +27,11 @@ import {
   IconSparkles,
   IconTable,
   IconUpload,
+  IconWand,
 } from "@tabler/icons-react";
 import { confirmEquivalent, fetchComparison } from "./api/client";
 import { AnalystPanel } from "./components/AnalystPanel";
+import { RfxCopilotPanel } from "./components/RfxCopilotPanel";
 import { ClarificationsDrawer } from "./components/ClarificationsDrawer";
 import { ComparisonTable, isLineComparableForVendor } from "./components/ComparisonTable";
 import { ProvenanceDrawer } from "./components/ProvenanceDrawer";
@@ -315,6 +317,9 @@ export function App() {
                 <Tabs.Tab value="analyst" leftSection={<IconSparkles size={15} />}>
                   Analyst Agent
                 </Tabs.Tab>
+                <Tabs.Tab value="copilot" leftSection={<IconWand size={15} />}>
+                  RFx Co-pilot
+                </Tabs.Tab>
               </Tabs.List>
 
               <Text size="xs" c="dimmed">
@@ -415,6 +420,10 @@ export function App() {
 
             <Tabs.Panel value="analyst">
               <AnalystPanel />
+            </Tabs.Panel>
+
+            <Tabs.Panel value="copilot">
+              <RfxCopilotPanel currentRfx={data.rfx} />
             </Tabs.Panel>
           </Tabs>
         ) : null}

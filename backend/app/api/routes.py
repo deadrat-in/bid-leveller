@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from app.services.analyst import export_sql_to_csv, run_analyst
 from app.services.pipeline import ProcessedVendor, process_vendor
+from app.services.rfx_copilot import RfxDraft, draft_rfx_from_prompt, generate_outbox_emls
 from app.services.store import build_duckdb
 
 router = APIRouter(prefix="/api", tags=["bids"])
@@ -155,3 +156,30 @@ def analyst_export(req: AnalystExportRequest) -> Response:
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="bid_leveller_export.csv"'},
     )
+
+
+class RfxDraftRequest(BaseModel):
+    prompt: str
+    existing: RfxDraft | None = None
+
+
+@router.post("/rfx/draft")
+def rfx_draft(req: RfxDraftRequest) -> dict:
+    if not req.prompt.strip():
+        raise HTTPException(status_code=400, detail="Prompt cannot be empty")
+    draft = draft_rfx_from_prompt(req.prompt, req.existing)
+    return draft.model_dump(mode="json")
+
+
+class RfxSendRequest(BaseModel):
+    draft: RfxDraft
+    vendor_emails: list[str]
+
+
+@router.post("/rfx/send")
+def rfx_send(req: RfxSendRequest) -> dict:
+    if not req.vendor_emails:
+        raise HTTPException(status_code=400, detail="Provide at least one vendor email")
+    outbox_dir = Path(os.getenv("LLM_CACHE_DIR", "/app/.cache/llm")).parent / "outbox"
+    files = generate_outbox_emls(req.draft, req.vendor_emails, outbox_dir)
+    return {"count": len(files), "outbox_dir": str(outbox_dir), "files": files}

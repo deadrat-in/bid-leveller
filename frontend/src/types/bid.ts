@@ -175,3 +175,21 @@ export interface AnalystResponse {
   queries: AnalystQueryResult[];
   charts: AnalystChartSpec[];
 }
+
+export interface RfxDraft {
+  rfx_id: string;
+  title: string;
+  delivery_location: string;
+  base_currency: string;
+  payment_terms: string;
+  submission_deadline: string;
+  lines: RfxLine[];
+  mandatory_questionnaire: RfxQuestion[];
+}
+
+export interface OutboxEmlFile {
+  filename: string;
+  to: string;
+  subject: string;
+  content: string;
+}

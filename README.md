@@ -51,7 +51,7 @@ Python, FastAPI, React, Docling, LiteLLM, a structured-output library (Instructo
 - [x] Normalisation and extraction eval
 - [x] Comparison view with provenance and confidence
 - [x] Analyst agent
-- [ ] RFx co-pilot and outbox
+- [x] RFx co-pilot and outbox
 - [ ] Deployment
 
 ## Running it

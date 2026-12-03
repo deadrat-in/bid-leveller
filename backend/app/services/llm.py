@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from typing import TypeVar
 
 import instructor
 import litellm
@@ -16,8 +15,6 @@ from pydantic import BaseModel
 litellm.suppress_debug_info = True
 litellm.turn_off_message_logging = True
 litellm.drop_params = True
-
-T = TypeVar("T", bound=BaseModel)
 
 FREE_TEXT_POOL = [
     "openrouter/openrouter/free",
@@ -93,7 +90,7 @@ def _build_router(primary_model: str, is_vision: bool) -> tuple[Router, str]:
     return router, group_name
 
 
-def extract_structured(
+def extract_structured[T: BaseModel](
     *,
     system_prompt: str,
     user_prompt: str,

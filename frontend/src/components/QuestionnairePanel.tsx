@@ -33,7 +33,7 @@ function statusBadge(status: "Pass" | "Fail" | "Partial" | "Missing") {
   }
   if (status === "Partial") {
     return (
-      <Badge color="amber" variant="light" size="xs">
+      <Badge color="orange" variant="light" size="xs">
         Partial
       </Badge>
     );
@@ -102,10 +102,12 @@ export function QuestionnairePanel({ questions, vendors }: QuestionnairePanelPro
                 <Table.Td fw={600}>Freight</Table.Td>
                 {vendors.map((v) => {
                   const t = v.extraction.commercial_terms;
+                  const fPct = Number(t.freight_pct || 0);
+                  const fDisplay = fPct > 0 ? Number((fPct <= 1 ? fPct * 100 : fPct).toFixed(2)) : 0;
                   return (
                     <Table.Td key={v.vendor_id}>
-                      {t.freight_pct
-                        ? `${t.freight_pct}% extra`
+                      {fDisplay > 0
+                        ? `${fDisplay}% extra`
                         : t.freight_flat_inr
                           ? `INR ${t.freight_flat_inr} flat`
                           : "Included / Unspecified"}
@@ -117,7 +119,8 @@ export function QuestionnairePanel({ questions, vendors }: QuestionnairePanelPro
                 <Table.Td fw={600}>Volume Discount</Table.Td>
                 {vendors.map((v) => {
                   const t = v.extraction.commercial_terms;
-                  const pct = Number(t.volume_discount_pct || 0);
+                  const rawPct = Number(t.volume_discount_pct || 0);
+                  const pct = rawPct > 0 ? Number((rawPct <= 1 ? rawPct * 100 : rawPct).toFixed(2)) : 0;
                   return (
                     <Table.Td key={v.vendor_id}>
                       {pct > 0 ? (
@@ -225,7 +228,7 @@ export function QuestionnairePanel({ questions, vendors }: QuestionnairePanelPro
 function GroupCellExpired({ validUntil, expired }: { validUntil: string | null; expired: boolean }) {
   if (!validUntil) return <Text size="xs" c="dimmed">Unspecified</Text>;
   return (
-    <Box style={{ display: "flex", alignItems: "center", gap: 6 }}>
+    <Box style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
       <Text size="xs" className="tabular-nums" c={expired ? "red.7" : undefined} fw={expired ? 600 : 400}>
         {validUntil}
       </Text>

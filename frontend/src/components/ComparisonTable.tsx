@@ -48,7 +48,9 @@ function getCellAmount(
     const unitEx = toNumber(line.normalized_unit_inr_ex_gst);
     if (unitEx === null) return null;
     if (!inclGst) return unitEx;
-    const rate = toNumber(line.raw_claim?.gst_rate) ?? gstRateFallback;
+    const fallback = gstRateFallback > 1 ? gstRateFallback / 100 : gstRateFallback;
+    const rawRate = toNumber(line.raw_claim?.gst_rate);
+    const rate = rawRate !== null ? (rawRate > 1 ? rawRate / 100 : rawRate) : fallback;
     return unitEx * (1 + rate);
   }
   return toNumber(
@@ -243,7 +245,7 @@ export function ComparisonTable({
                             size="xs"
                             fw={600}
                             className="tabular-nums"
-                            c={vendor.coverage_pct < 100 ? "amber.8" : "teal.8"}
+                            c={vendor.coverage_pct < 100 ? "orange.8" : "teal.8"}
                           >
                             {vendor.quoted_count}/{vendor.total_rfx_lines} ({vendor.coverage_pct}%)
                           </Text>
@@ -251,7 +253,7 @@ export function ComparisonTable({
                         <Progress
                           value={vendor.coverage_pct}
                           size="xs"
-                          color={vendor.coverage_pct < 100 ? "amber" : "teal"}
+                          color={vendor.coverage_pct < 100 ? "orange" : "teal"}
                         />
                       </Box>
 
@@ -458,7 +460,7 @@ export function ComparisonTable({
                                     <Badge
                                       size="xs"
                                       variant="light"
-                                      color="amber"
+                                      color="orange"
                                       leftSection={<IconAlertTriangle size={10} />}
                                     >
                                       Assumed
@@ -480,7 +482,7 @@ export function ComparisonTable({
                                   <Badge
                                     size="xs"
                                     variant={ln.buyer_confirmed_equivalent ? "light" : "filled"}
-                                    color={ln.buyer_confirmed_equivalent ? "teal" : "amber"}
+                                    color={ln.buyer_confirmed_equivalent ? "teal" : "orange"}
                                     leftSection={ln.buyer_confirmed_equivalent ? <IconCheck size={10} /> : undefined}
                                   >
                                     {ln.buyer_confirmed_equivalent ? "Equiv. OK" : "Equiv.?"}

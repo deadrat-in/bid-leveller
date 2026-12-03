@@ -48,7 +48,7 @@ function confidenceBadge(confidence: NormalisedLine["confidence"]) {
   }
   if (confidence === "assumed") {
     return (
-      <Badge color="amber" variant="light" leftSection={<IconAlertTriangle size={12} />}>
+      <Badge color="orange" variant="light" leftSection={<IconAlertTriangle size={12} />}>
         Assumed
       </Badge>
     );
@@ -70,7 +70,7 @@ function matchBadge(line: NormalisedLine) {
   }
   if (line.match_type === "equivalent") {
     return (
-      <Badge color={line.buyer_confirmed_equivalent ? "teal" : "amber"} variant="filled">
+      <Badge color={line.buyer_confirmed_equivalent ? "teal" : "orange"} variant="filled">
         {line.buyer_confirmed_equivalent ? "Equivalent (Confirmed)" : "Equivalent (Unconfirmed)"}
       </Badge>
     );
@@ -193,7 +193,7 @@ export function ProvenanceDrawer({
         {/* Spec Equivalence Action */}
         {line.match_type === "equivalent" && (
           <Alert
-            color={line.buyer_confirmed_equivalent ? "teal" : "amber"}
+            color={line.buyer_confirmed_equivalent ? "teal" : "orange"}
             icon={<IconInfoCircle size={16} />}
             title={
               line.buyer_confirmed_equivalent

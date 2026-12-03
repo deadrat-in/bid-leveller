@@ -97,7 +97,7 @@ export function ClarificationsDrawer({
                             <Badge size="xs" variant="outline" className="mono-ref">
                               {ln.rfx_line_id}
                             </Badge>
-                            <Badge size="xs" color={ln.confidence === "needs_review" ? "red" : "amber"} variant="light">
+                            <Badge size="xs" color={ln.confidence === "needs_review" ? "red" : "orange"} variant="light">
                               {ln.confidence.replace("_", " ")}
                             </Badge>
                           </Group>

@@ -54,6 +54,14 @@ Status: accepted
 Decision: React with Vite and an off-the-shelf component library. Provenance drill-down needs custom UI, so a pure dashboard tool is not enough.
 Fallback: If the comparison view is not usable by the midpoint of milestone 4, simplify the UI rather than add features.
 
+## D4c: No agent framework (LangGraph, Google ADK, BeeAI and similar)
+Status: accepted
+Context: Most of the system is a fixed pipeline (parse, extract, normalise, match). Only the analyst needs an agent loop, and it is a single tool-calling loop with a step cap.
+Decision: Plain Python functions for the pipeline, and a plain tool-calling loop over LiteLLM for the analyst, with every tool call logged and shown in the UI.
+Alternatives rejected: LangGraph, Google ADK and BeeAI. Their strengths (durable execution, checkpointing, multi-agent handoffs, tracing) are not needed at this scale. They would add state models, version risk and an abstraction layer between us and the prompts, in a project where transparency of every tool call is a core requirement and the time budget is about 10 hours.
+Consequence: Less code to debug and a simpler deployment. We give up built-in tracing and graph tooling.
+Revisit if: the analyst needs multiple cooperating agents, long-running resumable workflows, or production-grade tracing and evals.
+
 ## D5: Two-pass extraction
 Status: accepted
 Context: LLMs are unreliable at arithmetic and at normalising terms.
@@ -115,6 +123,14 @@ Status: accepted
 Context: Public demos and repeated eval runs can burn API quota quickly.
 Decision: Cache all structured LLM calls on disk (`LLM_CACHE_DIR`) keyed by SHA-256 of `(model, messages, schema)`. Protect LLM-backed endpoints (`/api/vendors/upload`, `/api/analyst/query`, `/api/rfx/draft`) with an optional `X-App-Password` (`APP_PASSWORD`) and per-IP rate limiting (`RATE_LIMIT_PER_MIN`).
 Consequence: Demo mode loads instantaneously from cache with zero token spend, while live uploads and analyst questions remain protected.
+
+## D15: Evaluation and observability scope
+Status: accepted
+Context: About 10 hours of build time. Risk is concentrated in extraction correctness and analyst trust, not in tooling.
+Decision: A custom eval against synthetic ground truth (per file type, per trap, hold-out vendor reported separately) and in-app transparency (provenance, shown SQL, logged tool calls). No eval framework, no tracing platform.
+Alternatives rejected: promptfoo and deepeval (generic prompt and LLM-judge evaluation adds setup time and is weaker than exact ground truth for structured extraction). OpenTelemetry, Opik or Langfuse (useful in production, not needed to demonstrate the product).
+Consequence: No prompt regression suite in CI and no hosted traces. Structured LLM responses are cached on disk (`LLM_CACHE_DIR`) and analyst tool calls (SQL queries and chart specs) are returned to the UI, while full request/token tracing is not yet built.
+Next steps: wrap the eval in promptfoo for CI regression, add Langfuse or OpenTelemetry tracing, add LLM-judge metrics for the analyst's written answers.
 
 ## Deliberately left out
 

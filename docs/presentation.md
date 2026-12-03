@@ -144,6 +144,17 @@ RFx Co-pilot  ->  .eml outbox  ->  Vendor replies (xlsx, pdf, docx, photo, eml)
 
 ---
 
+## MVP vs. Production Architecture
+
+| Layer | MVP (Built) | Production (At Scale) |
+|---|---|---|
+| **Projects & Bid Store** | In-memory Projects/RFx + **DuckDB** (fast, zero-ops SQL) | **PostgreSQL** (multi-user persistence, audit logs) + object storage |
+| **Co-pilot Context** | Direct RFx JSON + DuckDB SQL (**per-project RAG skipped**) | Per-project **vector store (RAG)** over historical quotes & certificates |
+| **Document Ingestion** | **Docling Serve** + `pdfplumber` / `openpyxl` / Vision LLM | Async worker queue with retries & inbound document versioning |
+| **Email & Auth** | `.eml` outbox + Welcome profile screen (no credentials) | Real inbound/outbound SMTP/IMAP + SSO / RBAC |
+
+---
+
 ## Deliberately Left Out & Where to Look Next
 
 <div class="cols">
@@ -152,6 +163,7 @@ RFx Co-pilot  ->  .eml outbox  ->  Vendor replies (xlsx, pdf, docx, photo, eml)
 ### Deliberately left out
 - Vendor portal, auth, and multi-user roles
 - Real SMTP email sending and receiving
+- Per-project RAG / vectorised document store
 - Multiple procurement categories
 - Approval workflows and ERP integration
 - Handwriting recognition & legal clause review

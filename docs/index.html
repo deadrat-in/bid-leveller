@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bid Leveller - Architecture, Decisions &amp; Code Graph</title>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface-muted: #f1f5f9;
+        --border: #e2e8f0;
+        --ink: #0f172a;
+        --muted: #475569;
+        --accent: #1d4ed8;
+        --accent-soft: #eff6ff;
+        --teal: #0f766e;
+        --teal-soft: #f0fdfa;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f172a;
+          --surface: #1e293b;
+          --surface-muted: #172033;
+          --border: #334155;
+          --ink: #f8fafc;
+          --muted: #94a3b8;
+          --accent: #60a5fa;
+          --accent-soft: rgba(59, 130, 246, 0.14);
+          --teal: #2dd4bf;
+          --teal-soft: rgba(20, 184, 166, 0.14);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 40px 24px 72px;
+      }
+      header {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 28px;
+        margin-bottom: 32px;
+      }
+      .eyebrow {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin-bottom: 8px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: clamp(28px, 4vw, 40px);
+        letter-spacing: -0.02em;
+      }
+      .lead {
+        margin: 0 0 20px;
+        font-size: 18px;
+        color: var(--muted);
+        max-width: 760px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 16px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--ink);
+      }
+      .btn.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+      .btn:hover {
+        opacity: 0.92;
+      }
+      .callout {
+        background: var(--accent-soft);
+        border-left: 4px solid var(--accent);
+        padding: 14px 18px;
+        border-radius: 6px;
+        margin-bottom: 32px;
+      }
+      h2 {
+        font-size: 22px;
+        margin: 36px 0 14px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 18px;
+      }
+      .card h3 {
+        margin: 0 0 8px;
+        font-size: 16px;
+      }
+      .card p,
+      .card ul {
+        margin: 0;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .card ul {
+        padding-left: 18px;
+      }
+      .card li + li {
+        margin-top: 6px;
+      }
+      pre {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px 20px;
+        overflow-x: auto;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        font-size: 14px;
+      }
+      th,
+      td {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+      }
+      th {
+        background: var(--surface-muted);
+        font-weight: 600;
+      }
+      .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--teal-soft);
+        color: var(--teal);
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.9em;
+        background: var(--surface-muted);
+        padding: 2px 5px;
+        border-radius: 4px;
+      }
+      footer {
+        margin-top: 48px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="eyebrow">Procurement AI Prototype · Synthetic IT Hardware Demo</div>
+        <h1>Bid Leveller</h1>
+        <p class="lead">
+          Turn messy vendor quotes into one trustworthy, queryable comparison across spreadsheets,
+          letterhead PDFs, Word documents, phone photos, and one-line emails.
+        </p>
+        <div class="actions">
+          <a class="btn primary" href="graph.html">Interactive Code Graph (Graphify)</a>
+          <a class="btn" href="GRAPH_REPORT.md">Graph Report (MD)</a>
+          <a class="btn" href="presentation.pdf">6-Slide Summary (PDF)</a>
+          <a class="btn" href="https://github.com/deadrat-in/bid-leveller">GitHub Repository</a>
+        </div>
+      </header>
+
+      <div class="callout">
+        <strong>Core thesis:</strong> Document extraction is a commodity. The real problem is
+        <strong>trust</strong>: provenance on every number, explicit confidence and assumptions,
+        spec-equivalence flagging, and a clarification loop when unsure.
+      </div>
+
+      <h2>Architecture: The LLM Reads, Code Calculates</h2>
+      <pre>RFx Co-pilot  ->  .eml outbox  ->  Vendor replies (.xlsx, .pdf, .docx, photo, .eml)
+                                          |
+                     Docling Serve / openpyxl / Vision + OCR
+                                          |
+         Pass 1: LLM extracts verbatim claims + source spans (Instructor)
+         Pass 2: Deterministic Decimal code normalises packs, terms, FX, tax
+                                          |
+                 Spec-aware matching (RapidFuzz + LLM rerank)
+                                          |
+          Comparison Matrix  +  DuckDB (read-only SQL)  +  Analyst Agent</pre>
+
+      <div class="grid" style="margin-top: 16px">
+        <div class="card">
+          <h3>Two-Pass Separation</h3>
+          <p>
+            The LLM never computes final normalised numbers. Deterministic Python
+            <code>Decimal</code> code handles pack sizes, 1-yr vs 3-yr licences, FX rates, footnote
+            rebates, and GST.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Provenance &amp; Uncertainty</h3>
+          <p>
+            Every figure traces to a file, sheet/page, cell, or verbatim excerpt in two clicks or
+            fewer. Lower-spec substitutions are flagged <code>EQUIV.?</code> for buyer confirmation.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Plain Tool-Calling Analyst</h3>
+          <p>
+            No agent framework: a single LiteLLM tool-calling loop over read-only DuckDB SQL, chart
+            builder, and CSV export. Every SQL query and row count is shown in the UI.
+          </p>
+        </div>
+      </div>
+
+      <h2>Evaluation Against Ground Truth (Including Hold-Out)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Vendor</th>
+            <th>Role</th>
+            <th>Format</th>
+            <th class="num">Coverage Acc</th>
+            <th class="num">Price Acc (±1%)</th>
+            <th class="num">Match Acc</th>
+            <th>Eligibility</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>V1 (ApexGrid)</td>
+            <td><code>training_set</code></td>
+            <td><code>xlsx</code></td>
+            <td class="num">100.0%</td>
+            <td class="num">100.0%</td>
+            <td class="num">93.3%</td>
+            <td><span class="badge">PASS</span></td>
+          </tr>
+          <tr>
+            <td>V2 (ZenithCompute)</td>
+            <td><code>training_set</code></td>
+            <td><code>pdf</code></td>
+            <td class="num">100.0%</td>
+            <td class="num">80.0%</td>
+            <td class="num">100.0%</td>
+            <td><span class="badge">PASS</span></td>
+          </tr>
+          <tr>
+            <td>V3 (NexWave)</td>
+            <td><code>training_set</code></td>
+            <td><code>docx</code></td>
+            <td class="num">100.0%</td>
+            <td class="num">100.0%</td>
+            <td class="num">90.0%</td>
+            <td><span class="badge">PASS</span></td>
+          </tr>
+          <tr>
+            <td>V4 (MetroTech)</td>
+            <td><code>training_set</code></td>
+            <td><code>image+pdf</code></td>
+            <td class="num">100.0%</td>
+            <td class="num">100.0%</td>
+            <td class="num">100.0%</td>
+            <td><span class="badge">PASS</span></td>
+          </tr>
+          <tr>
+            <td><strong>V5_HOLDOUT (Pinnacle)</strong></td>
+            <td><code>holdout_test_set</code></td>
+            <td><code>eml+pdf</code></td>
+            <td class="num"><strong>100.0%</strong></td>
+            <td class="num"><strong>100.0%</strong></td>
+            <td class="num"><strong>100.0%</strong></td>
+            <td><span class="badge">PASS</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Key Decisions &amp; Scope</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>What We Decided</h3>
+          <ul>
+            <li><strong>No agent framework (D4c):</strong> Plain Python pipeline + single LiteLLM tool loop for full SQL/tool visibility.</li>
+            <li><strong>Docling Serve sidecar (D4b):</strong> Isolated <code>docling-serve-cpu</code> container behind a swappable parser interface.</li>
+            <li><strong>Custom ground-truth eval (D15):</strong> Exact scoring per file type and trap rather than LLM-judge heuristics.</li>
+            <li><strong>Public-demo guardrails (D14):</strong> Disk SHA-256 LLM cache + optional <code>APP_PASSWORD</code> and per-IP rate limiting.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Not Built, Next</h3>
+          <ul>
+            <li><strong>CI prompt regression evals:</strong> Wrap <code>app.eval</code> in <code>promptfoo</code> for prompt/model regression checks.</li>
+            <li><strong>Tracing &amp; observability:</strong> Add Langfuse or OpenTelemetry tracing + LLM-judge scoring for analyst prose.</li>
+            <li><strong>Multi-category support:</strong> Generalise spec schemas beyond IT hardware.</li>
+            <li><strong>Real email &amp; vendor portal:</strong> Replace the <code>.eml</code> outbox with inbound SMTP/IMAP parsing.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>Codebase Knowledge Graph (0-Token AST Extraction)</h2>
+      <div class="card">
+        <p style="margin-bottom: 10px">
+          Generated via <code>graphify</code> AST-only extraction across 40 application files
+          (<code>backend/app</code>, <code>backend/tests</code>, <code>frontend/src</code>) with
+          <strong>0 LLM tokens</strong>: <strong>302 nodes</strong>, <strong>680 edges</strong>,
+          <strong>19 communities</strong>, and <strong>0 import cycles</strong>.
+        </p>
+        <p>
+          Top abstractions: <code>normalise_claim_to_rfx_line()</code> (14 edges),
+          <code>_ensure_loaded()</code> (13), <code>ProcessedVendor</code> (13),
+          <code>parse_document()</code> (12), <code>process_vendor()</code> (12),
+          <code>run_analyst()</code> (9), <code>build_duckdb()</code> (9).
+          <a href="graph.html">Explore the interactive graph &rarr;</a>
+        </p>
+      </div>
+
+      <footer>
+        All vendors, prices, documents, and questionnaire responses in this project are synthetic.
+        See <code>DECISIONS.md</code>, <code>EVAL_REPORT.md</code>, and <code>DEMO_QUESTIONS.md</code>
+        in the repository.
+      </footer>
+    </div>
+  </body>
+</html>

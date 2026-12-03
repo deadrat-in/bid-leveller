@@ -45,7 +45,7 @@ Python, FastAPI, React, Docling, LiteLLM, a structured-output library (Instructo
 
 ## Status
 
-- [ ] Repo skeleton and Docling smoke test
+- [x] Repo skeleton and Docling smoke test
 - [ ] Synthetic dataset with ground truth
 - [ ] Ingestion and extraction
 - [ ] Normalisation and extraction eval

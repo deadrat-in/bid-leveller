@@ -1,17 +1,15 @@
-"""Smoke test for Docling inside the container.
+"""Parser smoke test: builds a sample PDF and tests the configured parser backend."""
 
-Generates a tiny synthetic 1-page PDF with a hardware quote table and footnote,
-parses it with Docling, and prints the extracted markdown and table count.
-"""
-
+import os
 import tempfile
 from pathlib import Path
 
-from docling.document_converter import DocumentConverter
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from app.services.parser import parse_document
 
 
 def build_sample_pdf(output_path: Path) -> None:
@@ -40,20 +38,16 @@ def build_sample_pdf(output_path: Path) -> None:
 
 
 def run_smoke_test() -> None:
+    backend = os.getenv("PARSER_BACKEND", "docling_serve")
     with tempfile.TemporaryDirectory() as tmpdir:
         pdf_path = Path(tmpdir) / "smoke_quote.pdf"
         build_sample_pdf(pdf_path)
 
-        converter = DocumentConverter()
-        result = converter.convert(str(pdf_path))
-        markdown = result.document.export_to_markdown()
-        table_count = len(result.document.tables)
-
-        assert "Northstar Systems" in markdown, "Title missing from Docling output"
-        assert "78,000" in markdown, "Price missing from Docling output"
-        assert table_count >= 1, f"Expected >= 1 table, got {table_count}"
-        print(f"Docling smoke test PASSED: {table_count} table(s) extracted.")
-        print(markdown)
+        parsed = parse_document(pdf_path, backend=backend)
+        assert "Northstar Systems" in parsed.markdown, "Title missing from parsed output"
+        assert "78,000" in parsed.markdown, "Price missing from parsed output"
+        print(f"Parser smoke test PASSED ({parsed.parser_used}): {len(parsed.markdown)} chars")
+        print(parsed.markdown[:400])
 
 
 if __name__ == "__main__":

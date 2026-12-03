@@ -1,4 +1,14 @@
 services:
+  docling-serve:
+    image: quay.io/docling-project/docling-serve-cpu:latest
+    ports:
+      - "5001:5001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   backend:
     build:
       context: ./backend
@@ -9,7 +19,10 @@ services:
       - .env.example
     volumes:
       - ./backend:/app:Z
-      - model_cache:/app/.cache
+      - backend_cache:/app/.cache
+    depends_on:
+      docling-serve:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 15s
@@ -29,4 +42,4 @@ services:
       - backend
 
 volumes:
-  model_cache:
+  backend_cache:

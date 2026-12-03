@@ -19,7 +19,7 @@ jobs:
           python-version: "3.12"
       - name: Install lightweight test and lint dependencies
         run: |
-          pip install --no-cache-dir fastapi==0.115.6 pydantic==2.10.4 pydantic-settings==2.7.1 httpx==0.28.1 pytest==8.3.4 ruff==0.8.4
+          pip install --no-cache-dir -r requirements.txt
       - name: Ruff lint
         run: ruff check .
       - name: Run unit tests

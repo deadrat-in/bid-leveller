@@ -42,6 +42,13 @@ Decision: Docling for PDF and Word. pandas and openpyxl for spreadsheets, keepin
 Alternatives rejected: Writing custom parsers (slow, worse). A heavy agent framework (extra complexity for a tool-calling loop we can write in a page). An agent framework can be reconsidered only if the analyst loop outgrows a plain tool loop.
 Consequence: Dependencies must be pinned and kept few. Docling pulls models and needs memory, so deployment is smoke-tested first.
 
+## D4b: Docling via docling-serve-cpu container + interchangeable parser interface
+Status: accepted
+Context: Installing `docling` directly in the backend image pulled ~4-5 GB of CUDA/PyTorch wheels, and runtime HuggingFace model downloads failed because `us.aws.cdn.hf.co` refused connections on the local network.
+Decision: Run the official `quay.io/docling-project/docling-serve-cpu` container (which has layout and TableFormer models baked in) as a compose service called over HTTP (`/v1/convert/file` with `do_ocr=false` for text-layer PDFs). Keep the backend image slim by dropping `docling` and `torch` from `requirements.txt`, and place PDF/Word parsing behind a single interface (`app/services/parser.py`) so `docling_serve` and `pdfplumber` + `python-docx` are interchangeable via `PARSER_BACKEND`.
+Alternatives rejected: Bundling `docling` + `torch` inside the backend container (slow builds, blocked runtime model download).
+Consequence: Both `docling-serve` and `pdfplumber` work cleanly; CI and lightweight environments can use `pdfplumber`, while full runs use `docling_serve`.
+
 ## D4a: Frontend
 Status: accepted
 Decision: React with Vite and an off-the-shelf component library. Provenance drill-down needs custom UI, so a pure dashboard tool is not enough.

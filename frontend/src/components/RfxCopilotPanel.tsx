@@ -19,6 +19,7 @@ import {
 } from "@mantine/core";
 import {
   IconAlertCircle,
+  IconCheck,
   IconDownload,
   IconFileText,
   IconMailForward,
@@ -29,9 +30,10 @@ import type { OutboxEmlFile, RfxDraft, RfxSpec } from "../types/bid";
 
 interface RfxCopilotPanelProps {
   currentRfx: RfxSpec;
+  onActivateRfx?: (draft: RfxDraft) => Promise<void>;
 }
 
-export function RfxCopilotPanel({ currentRfx }: RfxCopilotPanelProps) {
+export function RfxCopilotPanel({ currentRfx, onActivateRfx }: RfxCopilotPanelProps) {
   const [prompt, setPrompt] = useState(
     "Draft an IT hardware RFx for 25 developer laptops (16GB RAM, 512GB NVMe), 15 USB-C docks, and 3-year NBD onsite warranty for Bengaluru & Chennai."
   );
@@ -50,6 +52,7 @@ export function RfxCopilotPanel({ currentRfx }: RfxCopilotPanelProps) {
   );
   const [drafting, setDrafting] = useState(false);
   const [sending, setSending] = useState(false);
+  const [activating, setActivating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outboxFiles, setOutboxFiles] = useState<OutboxEmlFile[]>([]);
 
@@ -145,6 +148,27 @@ export function RfxCopilotPanel({ currentRfx }: RfxCopilotPanelProps) {
             >
               Reset to {currentRfx.rfx_id} ({currentRfx.lines.length} lines)
             </Button>
+            {onActivateRfx && (
+              <Button
+                variant="light"
+                color="teal"
+                leftSection={activating ? <Loader size={14} /> : <IconCheck size={14} />}
+                disabled={activating || draft.lines.length === 0}
+                onClick={async () => {
+                  setActivating(true);
+                  setError(null);
+                  try {
+                    await onActivateRfx(draft);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Failed to activate RFx");
+                  } finally {
+                    setActivating(false);
+                  }
+                }}
+              >
+                Use as Active RFx (Start Fresh Comparison)
+              </Button>
+            )}
           </Group>
 
           {error && (

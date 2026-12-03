@@ -193,3 +193,26 @@ export interface OutboxEmlFile {
   subject: string;
   content: string;
 }
+
+export interface ProjectRfxSummary {
+  rfx_id: string;
+  title: string;
+  delivery_location: string;
+  line_count: number;
+  vendor_count: number;
+  is_sample: boolean;
+}
+
+export interface ProjectSummary {
+  project_id: string;
+  name: string;
+  description: string;
+  is_sample: boolean;
+  rfxs: ProjectRfxSummary[];
+}
+
+export interface ProjectsListResponse {
+  active_project_id: string | null;
+  active_rfx_id: string | null;
+  projects: ProjectSummary[];
+}

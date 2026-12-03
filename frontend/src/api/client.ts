@@ -3,6 +3,8 @@ import type {
   ComparisonResponse,
   OutboxEmlFile,
   ProcessedVendor,
+  ProjectSummary,
+  ProjectsListResponse,
   RfxDraft,
 } from "../types/bid";
 
@@ -116,6 +118,87 @@ export async function sendRfxToOutbox(
     throw new Error(`Outbox send failed (${res.status}): ${detail || res.statusText}`);
   }
   return res.json() as Promise<{ count: number; outbox_dir: string; files: OutboxEmlFile[] }>;
+}
+
+export async function clearVendors(): Promise<ComparisonResponse> {
+  const res = await fetch("/api/workspace/clear-vendors", { method: "POST" });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Failed to clear vendors (${res.status}): ${detail || res.statusText}`);
+  }
+  return res.json() as Promise<ComparisonResponse>;
+}
+
+export async function resetSampleWorkspace(): Promise<ComparisonResponse> {
+  const res = await fetch("/api/workspace/reset-sample", { method: "POST" });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Failed to load sample (${res.status}): ${detail || res.statusText}`);
+  }
+  return res.json() as Promise<ComparisonResponse>;
+}
+
+export async function deleteVendor(vendorId: string): Promise<ComparisonResponse> {
+  const res = await fetch(`/api/vendors/${encodeURIComponent(vendorId)}`, { method: "DELETE" });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Failed to remove vendor (${res.status}): ${detail || res.statusText}`);
+  }
+  return res.json() as Promise<ComparisonResponse>;
+}
+
+export async function activateRfx(
+  draft: RfxDraft,
+  projectId?: string
+): Promise<ComparisonResponse> {
+  const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
+  const res = await fetch(`/api/rfx/activate${qs}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(draft),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Failed to activate RFx (${res.status}): ${detail || res.statusText}`);
+  }
+  return res.json() as Promise<ComparisonResponse>;
+}
+
+export async function fetchProjects(): Promise<ProjectsListResponse> {
+  const res = await fetch("/api/projects");
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Failed to load projects (${res.status}): ${detail || res.statusText}`);
+  }
+  return res.json() as Promise<ProjectsListResponse>;
+}
+
+export async function createProject(name: string, description: string): Promise<ProjectSummary> {
+  const res = await fetch("/api/projects", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, description }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Failed to create project (${res.status}): ${detail || res.statusText}`);
+  }
+  return res.json() as Promise<ProjectSummary>;
+}
+
+export async function selectProjectRfx(
+  projectId: string,
+  rfxId: string
+): Promise<ComparisonResponse> {
+  const res = await fetch(
+    `/api/projects/${encodeURIComponent(projectId)}/rfxs/${encodeURIComponent(rfxId)}/select`,
+    { method: "POST" }
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Failed to open RFx (${res.status}): ${detail || res.statusText}`);
+  }
+  return res.json() as Promise<ComparisonResponse>;
 }
 
 export function toNumber(val: string | number | null | undefined): number | null {

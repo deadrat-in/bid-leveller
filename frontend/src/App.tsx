@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActionIcon,
   Alert,
@@ -23,33 +23,62 @@ import {
 } from "@mantine/core";
 import {
   IconAlertCircle,
+  IconArrowLeft,
+  IconCheck,
   IconChecklist,
   IconCurrencyRupee,
   IconMessageQuestion,
   IconMoon,
+  IconPlus,
   IconRefresh,
   IconSearch,
   IconSparkles,
   IconSun,
   IconTable,
+  IconTrash,
   IconUpload,
   IconWand,
 } from "@tabler/icons-react";
-import { confirmEquivalent, fetchComparison } from "./api/client";
+import {
+  activateRfx,
+  clearVendors,
+  confirmEquivalent,
+  createProject,
+  fetchComparison,
+  fetchProjects,
+  resetSampleWorkspace,
+  selectProjectRfx,
+} from "./api/client";
 import { AnalystPanel } from "./components/AnalystPanel";
 import { RfxCopilotPanel } from "./components/RfxCopilotPanel";
 import { ClarificationsDrawer } from "./components/ClarificationsDrawer";
 import { ComparisonTable, isLineComparableForVendor } from "./components/ComparisonTable";
+import { ProjectsHub } from "./components/ProjectsHub";
 import { ProvenanceDrawer } from "./components/ProvenanceDrawer";
 import { QuestionnairePanel } from "./components/QuestionnairePanel";
 import { UploadVendorModal } from "./components/UploadVendorModal";
-import type { ComparisonResponse, NormalisedLine, ProcessedVendor, RfxLine } from "./types/bid";
+import { WelcomeScreen } from "./components/WelcomeScreen";
+import type {
+  ComparisonResponse,
+  NormalisedLine,
+  ProcessedVendor,
+  ProjectSummary,
+  RfxDraft,
+  RfxLine,
+} from "./types/bid";
 
 export function App() {
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme("light", { getInitialValueInEffect: true });
+  const [view, setView] = useState<"welcome" | "hub" | "workspace">("welcome");
+  const [buyerName, setBuyerName] = useState("Procurement Lead");
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectsError, setProjectsError] = useState<string | null>(null);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [draftingOnly, setDraftingOnly] = useState(false);
   const [data, setData] = useState<ComparisonResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // View controls
@@ -69,6 +98,22 @@ export function App() {
   } | null>(null);
   const [clarificationsOpen, setClarificationsOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [workspaceBusy, setWorkspaceBusy] = useState(false);
+  const [uploadBanner, setUploadBanner] = useState<string | null>(null);
+
+  const loadProjects = useCallback(async () => {
+    setProjectsLoading(true);
+    setProjectsError(null);
+    try {
+      const res = await fetchProjects();
+      setProjects(res.projects);
+      setActiveProjectId((prev) => prev ?? res.active_project_id);
+    } catch (err) {
+      setProjectsError(err instanceof Error ? err.message : "Failed to load projects");
+    } finally {
+      setProjectsLoading(false);
+    }
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -83,9 +128,42 @@ export function App() {
     }
   }, []);
 
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  const handleOpenRfx = useCallback(async (projectId: string, rfxId: string) => {
+    setWorkspaceBusy(true);
+    setError(null);
+    setUploadBanner(null);
+    setSelectedCell(null);
+    setDraftingOnly(false);
+    try {
+      const res = await selectProjectRfx(projectId, rfxId);
+      setActiveProjectId(projectId);
+      setData(res);
+      setActiveTab("matrix");
+      setView("workspace");
+    } catch (err) {
+      setProjectsError(err instanceof Error ? err.message : "Failed to open RFx");
+    } finally {
+      setWorkspaceBusy(false);
+    }
+  }, []);
+
+  const handleCreateProject = useCallback(async (name: string, description: string) => {
+    const created = await createProject(name, description);
+    setProjects((prev) => [...prev, created]);
+  }, []);
+
+  const handleNewRfxInProject = useCallback(
+    async (projectId: string) => {
+      setActiveProjectId(projectId);
+      setDraftingOnly(true);
+      if (!data) {
+        await loadData();
+      }
+      setActiveTab("copilot");
+      setView("workspace");
+    },
+    [data, loadData]
+  );
 
   const handleConfirmEquivalent = useCallback(
     async (vendorId: string, rfxLineId: string, confirmed: boolean) => {
@@ -118,7 +196,65 @@ export function App() {
       const others = prev.vendors.filter((v) => v.vendor_id !== vendor.vendor_id);
       return { ...prev, vendors: [...others, vendor] };
     });
+    const needsReview = vendor.lines.filter((l) => l.confidence === "needs_review").length;
+    setUploadBanner(
+      `Ingested ${vendor.vendor_name} (${vendor.vendor_id}): ${vendor.quoted_count}/${vendor.total_rfx_lines} lines quoted, ${needsReview} marked needs review.`
+    );
+    setActiveTab("matrix");
   }, []);
+
+  const handleClearVendors = useCallback(async () => {
+    setWorkspaceBusy(true);
+    setError(null);
+    setUploadBanner(null);
+    setSelectedCell(null);
+    try {
+      const next = await clearVendors();
+      setData(next);
+      setActiveTab("matrix");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to clear vendors");
+    } finally {
+      setWorkspaceBusy(false);
+    }
+  }, []);
+
+  const handleResetSample = useCallback(async () => {
+    setWorkspaceBusy(true);
+    setError(null);
+    setUploadBanner(null);
+    setSelectedCell(null);
+    setDraftingOnly(false);
+    try {
+      const next = await resetSampleWorkspace();
+      setActiveProjectId("PRJ-2026-IT");
+      setData(next);
+      setActiveTab("matrix");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load sample tender");
+    } finally {
+      setWorkspaceBusy(false);
+    }
+  }, []);
+
+  const handleActivateRfx = useCallback(
+    async (draft: RfxDraft) => {
+      setWorkspaceBusy(true);
+      setError(null);
+      setUploadBanner(null);
+      setSelectedCell(null);
+      try {
+        const next = await activateRfx(draft, activeProjectId ?? undefined);
+        setDraftingOnly(false);
+        setData(next);
+        setActiveTab("matrix");
+        void loadProjects();
+      } finally {
+        setWorkspaceBusy(false);
+      }
+    },
+    [activeProjectId, loadProjects]
+  );
 
   const categories = useMemo(() => {
     if (!data) return [];
@@ -233,25 +369,35 @@ export function App() {
         <Container size={1440} px={0}>
           <Group justify="space-between" align="center" wrap="wrap" gap="sm">
             <Box>
-              <Group gap="xs" align="baseline">
+              <Group gap="xs" align="center">
                 <Title order={3} fw={700} style={{ letterSpacing: "-0.02em" }}>
                   Bid Leveller
                 </Title>
-                {data && (
-                  <Text size="xs" c="dimmed" className="mono-ref">
-                    {data.rfx.rfx_id} · Synthetic Demo Data
-                  </Text>
-                )}
+                <Badge variant="light" color="indigo" size="sm">
+                  AI Bid Comparison Workspace
+                </Badge>
               </Group>
-              {data && (
-                <Text size="xs" c="dimmed" mt={2}>
-                  {data.rfx.title} · Delivery: {data.rfx.delivery_location}
-                </Text>
-              )}
+              <Text size="xs" c="dimmed" mt={2}>
+                Normalise vendor quotes across PDF, Word, Excel, email &amp; photos with full provenance.
+              </Text>
             </Box>
 
             <Group gap="xs" wrap="wrap">
-              {data && (
+              {view === "workspace" && (
+                <Button
+                  size="xs"
+                  variant="subtle"
+                  color="gray"
+                  leftSection={<IconArrowLeft size={14} />}
+                  onClick={() => {
+                    setView("hub");
+                    void loadProjects();
+                  }}
+                >
+                  Projects
+                </Button>
+              )}
+              {view === "workspace" && data && (
                 <Badge
                   variant="light"
                   color="gray"
@@ -262,23 +408,56 @@ export function App() {
                   1 USD = ₹{data.fx_rates.USD} · 1 EUR = ₹{data.fx_rates.EUR} ({data.fx_rates.rate_date})
                 </Badge>
               )}
-              <Button
-                size="xs"
-                variant="default"
-                leftSection={<IconMessageQuestion size={14} />}
-                onClick={() => setClarificationsOpen(true)}
-                disabled={!data}
-              >
-                Clarifications ({totalClarifications})
-              </Button>
-              <Button
-                size="xs"
-                leftSection={<IconUpload size={14} />}
-                onClick={() => setUploadOpen(true)}
-                disabled={!data}
-              >
-                Upload Quote
-              </Button>
+              {view === "workspace" && !draftingOnly && data && data.vendors.length > 0 && (
+                <Tooltip label="Clear all vendors to run a live upload demo from a blank table">
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    color="gray"
+                    leftSection={<IconTrash size={14} />}
+                    loading={workspaceBusy}
+                    onClick={() => void handleClearVendors()}
+                  >
+                    Clear Vendors
+                  </Button>
+                </Tooltip>
+              )}
+              {view === "workspace" &&
+                !draftingOnly &&
+                data &&
+                (data.vendors.length === 0 || data.rfx.rfx_id !== "RFX-2026-ITHW-042") && (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    color="indigo"
+                    leftSection={<IconRefresh size={14} />}
+                    loading={workspaceBusy}
+                    onClick={() => void handleResetSample()}
+                  >
+                    Load 5-Vendor Sample
+                  </Button>
+                )}
+              {view === "workspace" && !draftingOnly && (
+                <>
+                  <Button
+                    size="xs"
+                    variant="default"
+                    leftSection={<IconMessageQuestion size={14} />}
+                    onClick={() => setClarificationsOpen(true)}
+                    disabled={!data || data.vendors.length === 0}
+                  >
+                    Clarifications ({totalClarifications})
+                  </Button>
+                  <Button
+                    size="xs"
+                    leftSection={<IconUpload size={14} />}
+                    onClick={() => setUploadOpen(true)}
+                    disabled={!data}
+                  >
+                    Upload Quote
+                  </Button>
+                </>
+              )}
               <Tooltip label={computedColorScheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
                 <ActionIcon
                   variant="default"
@@ -296,7 +475,27 @@ export function App() {
 
       {/* Main Content */}
       <Container size={1440} py="md" px="md">
-        {loading ? (
+        {view === "welcome" ? (
+          <WelcomeScreen
+            defaultName={buyerName}
+            onEnter={(name) => {
+              setBuyerName(name);
+              setView("hub");
+              void loadProjects();
+            }}
+          />
+        ) : view === "hub" ? (
+          <ProjectsHub
+            buyerName={buyerName}
+            projects={projects}
+            loading={projectsLoading}
+            error={projectsError}
+            busy={workspaceBusy}
+            onOpenRfx={(projectId, rfxId) => void handleOpenRfx(projectId, rfxId)}
+            onCreateProject={handleCreateProject}
+            onNewRfxInProject={(projectId) => void handleNewRfxInProject(projectId)}
+          />
+        ) : loading ? (
           <Stack gap="md">
             <Skeleton height={44} radius="md" />
             <Skeleton height={520} radius="md" />
@@ -323,16 +522,79 @@ export function App() {
             </Stack>
           </Alert>
         ) : data ? (
-          <Tabs value={activeTab} onChange={(v) => setActiveTab(v || "matrix")}>
+          <Stack gap="sm">
+            {/* Active Tender Context Strip */}
+            <Paper withBorder px="sm" py="xs" radius="md" bg="var(--bl-surface)">
+              <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                {draftingOnly ? (
+                  <Group gap="xs" wrap="wrap">
+                    <Badge variant="light" color="indigo" size="sm" className="mono-ref">
+                      {activeProjectId ?? "New Project"}
+                    </Badge>
+                    <Text size="sm" fw={600}>
+                      Drafting New RFx
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      · Generate or edit your RFx below, then click &quot;Use as Active RFx&quot; to
+                      open its comparison matrix.
+                    </Text>
+                  </Group>
+                ) : (
+                  <>
+                    <Group gap="xs" wrap="wrap">
+                      <Badge variant="outline" color="gray" size="sm" className="mono-ref">
+                        {data.rfx.rfx_id}
+                      </Badge>
+                      <Text size="sm" fw={600}>
+                        {data.rfx.title}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        · Delivery: {data.rfx.delivery_location} · {data.rfx.lines.length} lines
+                      </Text>
+                      {data.rfx.rfx_id === "RFX-2026-ITHW-042" && (
+                        <Badge variant="dot" color="gray" size="xs">
+                          Synthetic Sample Tender
+                        </Badge>
+                      )}
+                    </Group>
+                    <Button
+                      size="xs"
+                      variant="subtle"
+                      leftSection={<IconPlus size={13} />}
+                      onClick={() => setActiveTab("copilot")}
+                    >
+                      New RFx in Co-pilot
+                    </Button>
+                  </>
+                )}
+              </Group>
+            </Paper>
+
+            {uploadBanner && (
+              <Alert
+                color="teal"
+                icon={<IconCheck size={16} />}
+                withCloseButton
+                onClose={() => setUploadBanner(null)}
+              >
+                <Text size="xs">{uploadBanner}</Text>
+              </Alert>
+            )}
+
+            <Tabs value={activeTab} onChange={(v) => setActiveTab(v || "matrix")}>
             <Group justify="space-between" align="center" mb="sm" wrap="wrap" gap="sm">
               <Tabs.List>
-                <Tabs.Tab value="matrix" leftSection={<IconTable size={15} />}>
+                <Tabs.Tab value="matrix" leftSection={<IconTable size={15} />} disabled={draftingOnly}>
                   Comparison Matrix ({data.rfx.lines.length} lines · {data.vendors.length} vendors)
                 </Tabs.Tab>
-                <Tabs.Tab value="questionnaire" leftSection={<IconChecklist size={15} />}>
+                <Tabs.Tab
+                  value="questionnaire"
+                  leftSection={<IconChecklist size={15} />}
+                  disabled={draftingOnly}
+                >
                   Questionnaire & Terms
                 </Tabs.Tab>
-                <Tabs.Tab value="analyst" leftSection={<IconSparkles size={15} />}>
+                <Tabs.Tab value="analyst" leftSection={<IconSparkles size={15} />} disabled={draftingOnly}>
                   Analyst Agent
                 </Tabs.Tab>
                 <Tabs.Tab value="copilot" leftSection={<IconWand size={15} />}>
@@ -348,87 +610,128 @@ export function App() {
             </Group>
 
             <Tabs.Panel value="matrix">
-              <Stack gap="sm">
-                {/* Filter & Comparison Controls */}
-                <Paper withBorder p="xs" radius="md" bg="var(--bl-surface)">
-                  <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-                    <Group gap="xs" wrap="wrap">
-                      <TextInput
-                        size="xs"
-                        placeholder="Search line ID, item, or spec..."
-                        leftSection={<IconSearch size={14} />}
-                        value={search}
-                        onChange={(e) => setSearch(e.currentTarget.value)}
-                        w={230}
-                      />
-                      <Select
-                        size="xs"
-                        w={160}
-                        value={categoryFilter}
-                        onChange={(val) => setCategoryFilter(val || "all")}
-                        data={[
-                          { value: "all", label: "All categories" },
-                          ...categories.map((c) => ({ value: c, label: c })),
-                        ]}
-                      />
-                      <Select
-                        size="xs"
-                        w={140}
-                        value={minWarranty}
-                        onChange={(val) => setMinWarranty(val || "0")}
-                        data={[
-                          { value: "0", label: "Any warranty" },
-                          { value: "3", label: "Min 3-yr warranty" },
-                          { value: "5", label: "Min 5-yr warranty" },
-                        ]}
-                      />
-                      <Switch
-                        size="xs"
-                        label="Like-for-like only"
-                        checked={likeForLike}
-                        onChange={(e) => setLikeForLike(e.currentTarget.checked)}
-                      />
-                      <Switch
-                        size="xs"
-                        label="Needs attention"
-                        checked={needsAttentionOnly}
-                        onChange={(e) => setNeedsAttentionOnly(e.currentTarget.checked)}
-                      />
+              {data.vendors.length === 0 ? (
+                <Paper withBorder p="xl" radius="md" bg="var(--bl-surface)">
+                  <Stack align="center" gap="sm" py="md">
+                    <Badge variant="light" color="indigo" size="md">
+                      Ready for Vendor Quotes
+                    </Badge>
+                    <Title order={4} ta="center">
+                      No vendor quotes loaded for {data.rfx.rfx_id}
+                    </Title>
+                    <Text size="sm" c="dimmed" ta="center" maw={560}>
+                      Upload a vendor quote (PDF, Word, Excel, email, or photo) to run live extraction,
+                      normalisation, and spec matching against the {data.rfx.lines.length} RFx line
+                      items—or load the 5-vendor synthetic benchmark.
+                    </Text>
+                    <Group gap="sm" mt="xs">
+                      <Button
+                        leftSection={<IconUpload size={15} />}
+                        onClick={() => setUploadOpen(true)}
+                      >
+                        Upload Vendor Quote
+                      </Button>
+                      <Button
+                        variant="default"
+                        leftSection={<IconRefresh size={15} />}
+                        loading={workspaceBusy}
+                        onClick={() => void handleResetSample()}
+                      >
+                        Load 5-Vendor Sample
+                      </Button>
+                      <Button
+                        variant="subtle"
+                        leftSection={<IconWand size={15} />}
+                        onClick={() => setActiveTab("copilot")}
+                      >
+                        Edit RFx in Co-pilot
+                      </Button>
                     </Group>
-
-                    <Group gap="xs" wrap="wrap">
-                      <SegmentedControl
-                        size="xs"
-                        value={taxMode}
-                        onChange={setTaxMode}
-                        data={[
-                          { label: "Ex-GST", value: "ex_gst" },
-                          { label: "Incl-GST", value: "incl_gst" },
-                        ]}
-                      />
-                      <SegmentedControl
-                        size="xs"
-                        value={rateMode}
-                        onChange={setRateMode}
-                        data={[
-                          { label: "Line Total", value: "line_total" },
-                          { label: "Unit Rate", value: "unit_rate" },
-                        ]}
-                      />
-                    </Group>
-                  </Group>
+                  </Stack>
                 </Paper>
+              ) : (
+                <Stack gap="sm">
+                  {/* Filter & Comparison Controls */}
+                  <Paper withBorder p="xs" radius="md" bg="var(--bl-surface)">
+                    <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                      <Group gap="xs" wrap="wrap">
+                        <TextInput
+                          size="xs"
+                          placeholder="Search line ID, item, or spec..."
+                          leftSection={<IconSearch size={14} />}
+                          value={search}
+                          onChange={(e) => setSearch(e.currentTarget.value)}
+                          w={230}
+                        />
+                        <Select
+                          size="xs"
+                          w={160}
+                          value={categoryFilter}
+                          onChange={(val) => setCategoryFilter(val || "all")}
+                          data={[
+                            { value: "all", label: "All categories" },
+                            ...categories.map((c) => ({ value: c, label: c })),
+                          ]}
+                        />
+                        <Select
+                          size="xs"
+                          w={140}
+                          value={minWarranty}
+                          onChange={(val) => setMinWarranty(val || "0")}
+                          data={[
+                            { value: "0", label: "Any warranty" },
+                            { value: "3", label: "Min 3-yr warranty" },
+                            { value: "5", label: "Min 5-yr warranty" },
+                          ]}
+                        />
+                        <Switch
+                          size="xs"
+                          label="Like-for-like only"
+                          checked={likeForLike}
+                          onChange={(e) => setLikeForLike(e.currentTarget.checked)}
+                        />
+                        <Switch
+                          size="xs"
+                          label="Needs attention"
+                          checked={needsAttentionOnly}
+                          onChange={(e) => setNeedsAttentionOnly(e.currentTarget.checked)}
+                        />
+                      </Group>
 
-                <ComparisonTable
-                  rfxLines={filteredLines}
-                  vendors={data.vendors}
-                  inclGst={taxMode === "incl_gst"}
-                  showUnitRate={rateMode === "unit_rate"}
-                  likeForLike={likeForLike}
-                  selectedCell={selectedCell}
-                  onSelectCell={handleSelectCell}
-                />
-              </Stack>
+                      <Group gap="xs" wrap="wrap">
+                        <SegmentedControl
+                          size="xs"
+                          value={taxMode}
+                          onChange={setTaxMode}
+                          data={[
+                            { label: "Ex-GST", value: "ex_gst" },
+                            { label: "Incl-GST", value: "incl_gst" },
+                          ]}
+                        />
+                        <SegmentedControl
+                          size="xs"
+                          value={rateMode}
+                          onChange={setRateMode}
+                          data={[
+                            { label: "Line Total", value: "line_total" },
+                            { label: "Unit Rate", value: "unit_rate" },
+                          ]}
+                        />
+                      </Group>
+                    </Group>
+                  </Paper>
+
+                  <ComparisonTable
+                    rfxLines={filteredLines}
+                    vendors={data.vendors}
+                    inclGst={taxMode === "incl_gst"}
+                    showUnitRate={rateMode === "unit_rate"}
+                    likeForLike={likeForLike}
+                    selectedCell={selectedCell}
+                    onSelectCell={handleSelectCell}
+                  />
+                </Stack>
+              )}
             </Tabs.Panel>
 
             <Tabs.Panel value="questionnaire">
@@ -443,9 +746,10 @@ export function App() {
             </Tabs.Panel>
 
             <Tabs.Panel value="copilot">
-              <RfxCopilotPanel currentRfx={data.rfx} />
+              <RfxCopilotPanel currentRfx={data.rfx} onActivateRfx={handleActivateRfx} />
             </Tabs.Panel>
           </Tabs>
+          </Stack>
         ) : null}
       </Container>
 
@@ -481,6 +785,7 @@ export function App() {
       {/* Upload Vendor Quote Modal */}
       <UploadVendorModal
         opened={uploadOpen}
+        suggestedVendorId={`V${(data?.vendors.length ?? 0) + 1}`}
         onClose={() => setUploadOpen(false)}
         onUploaded={handleUploadedVendor}
       />

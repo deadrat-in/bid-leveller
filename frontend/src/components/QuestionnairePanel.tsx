@@ -163,10 +163,10 @@ export function QuestionnairePanel({ questions, vendors }: QuestionnairePanelPro
           </Text>
         </Box>
         <ScrollArea type="auto">
-          <Table withColumnBorders verticalSpacing="xs" horizontalSpacing="sm" fz="xs" style={{ minWidth: 960 }}>
+          <Table withColumnBorders verticalSpacing="xs" horizontalSpacing="xs" fz="xs" style={{ tableLayout: "fixed", width: "100%", overflowWrap: "anywhere" }}>
             <Table.Thead bg="gray.0">
               <Table.Tr>
-                <Table.Th w={280}>Question</Table.Th>
+                <Table.Th w="22%">Question</Table.Th>
                 {vendors.map((v) => (
                   <Table.Th key={v.vendor_id}>{v.vendor_name}</Table.Th>
                 ))}

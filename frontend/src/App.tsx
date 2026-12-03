@@ -322,9 +322,11 @@ export function App() {
                 </Tabs.Tab>
               </Tabs.List>
 
-              <Text size="xs" c="dimmed">
-                Click any cell to inspect source provenance, assumptions, and equivalence.
-              </Text>
+              {activeTab === "matrix" && (
+                <Text size="xs" c="dimmed">
+                  Click any cell to inspect source provenance, assumptions, and equivalence.
+                </Text>
+              )}
             </Group>
 
             <Tabs.Panel value="matrix">

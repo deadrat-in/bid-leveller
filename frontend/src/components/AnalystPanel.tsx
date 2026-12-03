@@ -7,6 +7,7 @@ import {
   Button,
   Code,
   Group,
+  List,
   Loader,
   Paper,
   Progress,
@@ -194,9 +195,7 @@ export function AnalystPanel() {
               </Badge>
             </Group>
 
-            <Text size="sm" style={{ whiteSpace: "pre-wrap", lineHeight: 1.55 }}>
-              {item.answer}
-            </Text>
+            <MarkdownAnswer text={item.answer} />
 
             {item.charts.map((chart, cIdx) => (
               <ChartCard key={`${chart.title}-${cIdx}`} chart={chart} />
@@ -273,4 +272,124 @@ export function AnalystPanel() {
       ))}
     </Stack>
   );
+}
+
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const cleaned = text.replace(/<br\s*\/?>/gi, " ");
+  const parts = cleaned.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={i}>{part.slice(1, -1)}</em>;
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return (
+        <Code key={i} fz="xs">
+          {part.slice(1, -1)}
+        </Code>
+      );
+    }
+    return part;
+  });
+}
+
+function parseTableRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
+}
+
+function MarkdownAnswer({ text }: { text: string }) {
+  const lines = text.split("\n");
+  const blocks: React.ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed || /^-{3,}$/.test(trimmed)) {
+      i += 1;
+      continue;
+    }
+
+    // Markdown table
+    if (trimmed.startsWith("|") && i + 1 < lines.length && /^\|?[\s:-]+\|/.test(lines[i + 1].trim())) {
+      const headers = parseTableRow(trimmed);
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) {
+        rows.push(parseTableRow(lines[i]));
+        i += 1;
+      }
+      blocks.push(
+        <ScrollArea key={`tbl-${i}`} type="auto">
+          <Table striped withTableBorder withColumnBorders fz="xs">
+            <Table.Thead>
+              <Table.Tr>
+                {headers.map((h, idx) => (
+                  <Table.Th key={idx}>{renderInlineMarkdown(h)}</Table.Th>
+                ))}
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {rows.map((r, rIdx) => (
+                <Table.Tr key={rIdx}>
+                  {headers.map((_, cIdx) => (
+                    <Table.Td key={cIdx}>{renderInlineMarkdown(r[cIdx] ?? "")}</Table.Td>
+                  ))}
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </ScrollArea>
+      );
+      continue;
+    }
+
+    // Headings
+    const headingMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const order = level === 1 ? 4 : level === 2 ? 5 : 6;
+      blocks.push(
+        <Title key={`h-${i}`} order={order} mt={4}>
+          {renderInlineMarkdown(headingMatch[2])}
+        </Title>
+      );
+      i += 1;
+      continue;
+    }
+
+    // Bullet list
+    if (/^[-*]\s+/.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^[-*]\s+/, ""));
+        i += 1;
+      }
+      blocks.push(
+        <List key={`ul-${i}`} size="sm" spacing={4} withPadding>
+          {items.map((it, idx) => (
+            <List.Item key={idx}>{renderInlineMarkdown(it)}</List.Item>
+          ))}
+        </List>
+      );
+      continue;
+    }
+
+    blocks.push(
+      <Text key={`p-${i}`} size="sm" style={{ lineHeight: 1.55 }}>
+        {renderInlineMarkdown(trimmed)}
+      </Text>
+    );
+    i += 1;
+  }
+
+  return <Stack gap={6}>{blocks}</Stack>;
 }

@@ -147,3 +147,49 @@ export interface ComparisonResponse {
   fx_rates: FxRatesInfo;
   vendors: ProcessedVendor[];
 }
+
+export interface AnalystQueryResult {
+  sql: string;
+  columns: string[];
+  rows: (string | number | boolean | null)[][];
+  row_count: number;
+  error: string | null;
+}
+
+export interface AnalystChartSeries {
+  name: string;
+  values: number[];
+}
+
+export interface AnalystChartSpec {
+  title: string;
+  chart_type: string;
+  labels: string[];
+  series: AnalystChartSeries[];
+  unit: string;
+}
+
+export interface AnalystResponse {
+  question: string;
+  answer: string;
+  queries: AnalystQueryResult[];
+  charts: AnalystChartSpec[];
+}
+
+export interface RfxDraft {
+  rfx_id: string;
+  title: string;
+  delivery_location: string;
+  base_currency: string;
+  payment_terms: string;
+  submission_deadline: string;
+  lines: RfxLine[];
+  mandatory_questionnaire: RfxQuestion[];
+}
+
+export interface OutboxEmlFile {
+  filename: string;
+  to: string;
+  subject: string;
+  content: string;
+}

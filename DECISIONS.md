@@ -110,6 +110,12 @@ Alternatives rejected: ECS, Terraform, load balancers (setup time not justified)
 Status: accepted
 Decision: No client or employer material in the repo. The original brief is kept outside the repo and listed in .gitignore. All data is labelled synthetic, vendor companies are fictional, and secrets live only in .env, never committed.
 
+## D14: Spending-cap guardrails and LLM caching
+Status: accepted
+Context: Public demos and repeated eval runs can burn API quota quickly.
+Decision: Cache all structured LLM calls on disk (`LLM_CACHE_DIR`) keyed by SHA-256 of `(model, messages, schema)`. Protect LLM-backed endpoints (`/api/vendors/upload`, `/api/analyst/query`, `/api/rfx/draft`) with an optional `X-App-Password` (`APP_PASSWORD`) and per-IP rate limiting (`RATE_LIMIT_PER_MIN`).
+Consequence: Demo mode loads instantaneously from cache with zero token spend, while live uploads and analyst questions remain protected.
+
 ## Deliberately left out
 
 - Vendor portal and vendor-side UX

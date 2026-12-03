@@ -50,13 +50,46 @@ Python, FastAPI, React, Docling, LiteLLM, a structured-output library (Instructo
 - [x] Ingestion and extraction
 - [x] Normalisation and extraction eval
 - [x] Comparison view with provenance and confidence
-- [ ] Analyst agent
-- [ ] RFx co-pilot and outbox
-- [ ] Deployment
+- [x] Analyst agent
+- [x] RFx co-pilot and outbox
+- [x] Deployment
 
 ## Running it
 
-To be filled in once the app exists. This section must contain exact, tested commands for setup, generating the dataset, running the app, running unit tests and running the extraction eval.
+> All commands below are tested with `podman` / `podman compose` (or `docker compose`).
+
+### 1. Configure environment
+
+```bash
+cp .env.example .env
+# Add your provider key (e.g. OPENROUTER_API_KEY) and choose models in .env
+```
+
+### 2. Start the full stack (Docling Serve + FastAPI + React UI)
+
+```bash
+podman compose up --build
+```
+
+- Frontend UI: `http://localhost:5173`
+- Backend API & OpenAPI docs: `http://localhost:8000/docs`
+- Docling Serve: `http://localhost:5001/docs`
+
+### 3. Run lint & unit tests
+
+```bash
+podman run --rm -v ./backend:/app:Z -v ./dataset:/dataset:ro,Z bid-leveller-backend sh -c "ruff check . && pytest"
+```
+
+### 4. Run the extraction & matching evaluation (on demand)
+
+```bash
+podman run --rm --env-file .env -v ./backend:/app:Z -v ./dataset:/dataset:ro,Z bid-leveller-backend python -m app.eval --report-out /app/EVAL_REPORT.md
+```
+
+### 5. Demo questions
+
+See [DEMO_QUESTIONS.md](DEMO_QUESTIONS.md) for 9 sample and off-script questions to test the Analyst Agent.
 
 ## Evaluation
 

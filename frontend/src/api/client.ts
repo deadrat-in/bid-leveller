@@ -1,4 +1,10 @@
-import type { ComparisonResponse, ProcessedVendor } from "../types/bid";
+import type {
+  AnalystResponse,
+  ComparisonResponse,
+  OutboxEmlFile,
+  ProcessedVendor,
+  RfxDraft,
+} from "../types/bid";
 
 export async function fetchComparison(): Promise<ComparisonResponse> {
   const res = await fetch("/api/comparison");
@@ -49,6 +55,67 @@ export async function uploadVendorQuote(
     throw new Error(`Upload failed (${res.status}): ${detail || res.statusText}`);
   }
   return res.json() as Promise<ProcessedVendor>;
+}
+
+export async function askAnalyst(question: string): Promise<AnalystResponse> {
+  const res = await fetch("/api/analyst/query", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Analyst query failed (${res.status}): ${detail || res.statusText}`);
+  }
+  return res.json() as Promise<AnalystResponse>;
+}
+
+export async function exportAnalystCsv(sql: string): Promise<void> {
+  const res = await fetch("/api/analyst/export", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sql }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Export failed (${res.status}): ${detail || res.statusText}`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "bid_leveller_export.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export async function draftRfx(prompt: string, existing: RfxDraft | null): Promise<RfxDraft> {
+  const res = await fetch("/api/rfx/draft", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, existing }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`RFx draft failed (${res.status}): ${detail || res.statusText}`);
+  }
+  return res.json() as Promise<RfxDraft>;
+}
+
+export async function sendRfxToOutbox(
+  draft: RfxDraft,
+  vendorEmails: string[]
+): Promise<{ count: number; outbox_dir: string; files: OutboxEmlFile[] }> {
+  const res = await fetch("/api/rfx/send", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ draft, vendor_emails: vendorEmails }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Outbox send failed (${res.status}): ${detail || res.statusText}`);
+  }
+  return res.json() as Promise<{ count: number; outbox_dir: string; files: OutboxEmlFile[] }>;
 }
 
 export function toNumber(val: string | number | null | undefined): number | null {

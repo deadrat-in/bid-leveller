@@ -123,18 +123,18 @@ export function ComparisonTable({
           horizontalSpacing="sm"
           style={{ minWidth: 1080, borderCollapse: "separate", borderSpacing: 0 }}
         >
-          <Table.Thead bg="gray.0">
+          <Table.Thead bg="var(--bl-surface-muted)">
             <Table.Tr>
               <Table.Th
                 style={{
                   position: "sticky",
                   left: 0,
                   zIndex: 3,
-                  backgroundColor: "#f8fafc",
+                  backgroundColor: "var(--bl-surface-muted)",
                   minWidth: 230,
                   maxWidth: 260,
                   verticalAlign: "top",
-                  borderBottom: "1px solid #cbd5e1",
+                  borderBottom: "1px solid var(--bl-border)",
                 }}
               >
                 <Stack gap={4}>
@@ -165,8 +165,8 @@ export function ComparisonTable({
                     style={{
                       minWidth: 190,
                       verticalAlign: "top",
-                      backgroundColor: isLowest ? "#f0fdf4" : "#f8fafc",
-                      borderBottom: "1px solid #cbd5e1",
+                      backgroundColor: isLowest ? "var(--bl-lowest-bg)" : "var(--bl-surface-muted)",
+                      borderBottom: "1px solid var(--bl-border)",
                     }}
                   >
                     <Stack gap={6}>
@@ -317,7 +317,7 @@ export function ComparisonTable({
                         position: "sticky",
                         left: 0,
                         zIndex: 2,
-                        backgroundColor: "#ffffff",
+                        backgroundColor: "var(--bl-surface)",
                         verticalAlign: "top",
                       }}
                     >

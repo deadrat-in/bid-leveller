@@ -91,7 +91,7 @@ export function ClarificationsDrawer({
                   {items.map((ln) => {
                     const rfxLine = rfxMap.get(ln.rfx_line_id);
                     return (
-                      <Paper key={ln.rfx_line_id} p="xs" bg="gray.0" radius="sm" withBorder>
+                      <Paper key={ln.rfx_line_id} p="xs" bg="var(--bl-surface-muted)" radius="sm" withBorder>
                         <Group justify="space-between" mb={4}>
                           <Group gap={6}>
                             <Badge size="xs" variant="outline" className="mono-ref">

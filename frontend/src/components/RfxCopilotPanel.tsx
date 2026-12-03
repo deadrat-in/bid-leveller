@@ -98,7 +98,7 @@ export function RfxCopilotPanel({ currentRfx }: RfxCopilotPanelProps) {
 
   return (
     <Stack gap="md">
-      <Paper withBorder p="md" radius="md" bg="white">
+      <Paper withBorder p="md" radius="md" bg="var(--bl-surface)">
         <Stack gap="sm">
           <Group justify="space-between" wrap="wrap">
             <Group gap="xs">
@@ -155,7 +155,7 @@ export function RfxCopilotPanel({ currentRfx }: RfxCopilotPanelProps) {
         </Stack>
       </Paper>
 
-      <Paper withBorder p="md" radius="md" bg="white">
+      <Paper withBorder p="md" radius="md" bg="var(--bl-surface)">
         <Stack gap="sm">
           <Title order={6}>Editable RFx Specification ({draft.rfx_id})</Title>
           <Group grow align="flex-start">
@@ -256,7 +256,7 @@ export function RfxCopilotPanel({ currentRfx }: RfxCopilotPanelProps) {
         </Stack>
       </Paper>
 
-      <Paper withBorder p="md" radius="md" bg="white">
+      <Paper withBorder p="md" radius="md" bg="var(--bl-surface)">
         <Stack gap="sm">
           <Title order={6}>Outbox (.eml Dispatch)</Title>
           <TextInput

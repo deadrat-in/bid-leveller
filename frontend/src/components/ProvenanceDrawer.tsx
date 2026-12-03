@@ -169,7 +169,7 @@ export function ProvenanceDrawer({
     >
       <Stack gap="md" pb="xl">
         {/* RFx Requirement vs Status */}
-        <Paper withBorder p="sm" radius="md" bg="gray.0">
+        <Paper withBorder p="sm" radius="md" bg="var(--bl-surface-muted)">
           <Text fw={600} size="sm">
             {rfxLine.item}
           </Text>
@@ -263,7 +263,7 @@ export function ProvenanceDrawer({
                 </Text>
               </Group>
               {claim.source.excerpt && (
-                <Box mt="xs" p="xs" bg="gray.0" style={{ borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                <Box mt="xs" p="xs" bg="var(--bl-surface-muted)" style={{ borderRadius: 6, border: "1px solid var(--bl-border)" }}>
                   <Text size="xs" c="dimmed" mb={2}>
                     Verbatim excerpt
                   </Text>

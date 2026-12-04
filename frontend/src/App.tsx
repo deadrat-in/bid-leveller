@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActionIcon,
   Alert,
@@ -67,6 +67,40 @@ import type {
   RfxLine,
 } from "./types/bid";
 
+const VALID_TABS = new Set(["matrix", "questionnaire", "analyst", "copilot"]);
+
+type ParsedRoute =
+  | { view: "welcome" }
+  | { view: "hub" }
+  | { view: "workspace"; projectId: string; draftingOnly: true; tab: "copilot" }
+  | { view: "workspace"; projectId: string; rfxId: string; draftingOnly: false; tab: string };
+
+function parseRoute(pathname: string): ParsedRoute {
+  const parts = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === "projects") {
+    if (parts.length === 1) return { view: "hub" };
+    const projectId = parts[1];
+    if (parts[2] === "new-rfx") {
+      return { view: "workspace", projectId, draftingOnly: true, tab: "copilot" };
+    }
+    if (parts[2] === "rfx" && parts[3]) {
+      const tab = parts[4] && VALID_TABS.has(parts[4]) ? parts[4] : "matrix";
+      return { view: "workspace", projectId, rfxId: parts[3], draftingOnly: false, tab };
+    }
+    return { view: "hub" };
+  }
+  return { view: "welcome" };
+}
+
+function pushRoute(path: string, replace = false) {
+  if (window.location.pathname === path) return;
+  if (replace) {
+    window.history.replaceState(null, "", path);
+  } else {
+    window.history.pushState(null, "", path);
+  }
+}
+
 export function App() {
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme("light", { getInitialValueInEffect: true });
@@ -128,7 +162,7 @@ export function App() {
     }
   }, []);
 
-  const handleOpenRfx = useCallback(async (projectId: string, rfxId: string) => {
+  const handleOpenRfx = useCallback(async (projectId: string, rfxId: string, tab = "matrix") => {
     setWorkspaceBusy(true);
     setError(null);
     setUploadBanner(null);
@@ -138,8 +172,11 @@ export function App() {
       const res = await selectProjectRfx(projectId, rfxId);
       setActiveProjectId(projectId);
       setData(res);
-      setActiveTab("matrix");
+      setActiveTab(tab);
       setView("workspace");
+      pushRoute(
+        `/projects/${encodeURIComponent(projectId)}/rfx/${encodeURIComponent(rfxId)}/${tab}`
+      );
     } catch (err) {
       setProjectsError(err instanceof Error ? err.message : "Failed to open RFx");
     } finally {
@@ -161,9 +198,57 @@ export function App() {
       }
       setActiveTab("copilot");
       setView("workspace");
+      pushRoute(`/projects/${encodeURIComponent(projectId)}/new-rfx`);
     },
     [data, loadData]
   );
+
+  const syncFromLocation = useCallback(async () => {
+    const route = parseRoute(window.location.pathname);
+    if (route.view === "welcome") {
+      setView("welcome");
+      return;
+    }
+    if (route.view === "hub") {
+      setView("hub");
+      void loadProjects();
+      return;
+    }
+    if (route.draftingOnly) {
+      setActiveProjectId(route.projectId);
+      setDraftingOnly(true);
+      setActiveTab("copilot");
+      setView("workspace");
+      await loadData();
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await selectProjectRfx(route.projectId, route.rfxId);
+      setActiveProjectId(route.projectId);
+      setDraftingOnly(false);
+      setData(res);
+      setActiveTab(route.tab);
+      setView("workspace");
+    } catch {
+      pushRoute("/projects", true);
+      setView("hub");
+      void loadProjects();
+    } finally {
+      setLoading(false);
+    }
+  }, [loadData, loadProjects]);
+
+  useEffect(() => {
+    if (window.location.pathname !== "/") {
+      void syncFromLocation();
+    }
+    const onPopState = () => {
+      void syncFromLocation();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [syncFromLocation]);
 
   const handleConfirmEquivalent = useCallback(
     async (vendorId: string, rfxLineId: string, confirmed: boolean) => {
@@ -230,6 +315,7 @@ export function App() {
       setActiveProjectId("PRJ-2026-IT");
       setData(next);
       setActiveTab("matrix");
+      pushRoute(`/projects/PRJ-2026-IT/rfx/${encodeURIComponent(next.rfx.rfx_id)}/matrix`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load sample tender");
     } finally {
@@ -244,10 +330,14 @@ export function App() {
       setUploadBanner(null);
       setSelectedCell(null);
       try {
+        const pid = activeProjectId ?? "PRJ-2026-IT";
         const next = await activateRfx(draft, activeProjectId ?? undefined);
         setDraftingOnly(false);
         setData(next);
         setActiveTab("matrix");
+        pushRoute(
+          `/projects/${encodeURIComponent(pid)}/rfx/${encodeURIComponent(next.rfx.rfx_id)}/matrix`
+        );
         void loadProjects();
       } finally {
         setWorkspaceBusy(false);
@@ -391,6 +481,7 @@ export function App() {
                   leftSection={<IconArrowLeft size={14} />}
                   onClick={() => {
                     setView("hub");
+                    pushRoute("/projects");
                     void loadProjects();
                   }}
                 >
@@ -481,6 +572,7 @@ export function App() {
             onEnter={(name) => {
               setBuyerName(name);
               setView("hub");
+              pushRoute("/projects");
               void loadProjects();
             }}
           />
@@ -581,7 +673,18 @@ export function App() {
               </Alert>
             )}
 
-            <Tabs value={activeTab} onChange={(v) => setActiveTab(v || "matrix")}>
+            <Tabs
+              value={activeTab}
+              onChange={(v) => {
+                const nextTab = v || "matrix";
+                setActiveTab(nextTab);
+                if (!draftingOnly && activeProjectId && data) {
+                  pushRoute(
+                    `/projects/${encodeURIComponent(activeProjectId)}/rfx/${encodeURIComponent(data.rfx.rfx_id)}/${nextTab}`
+                  );
+                }
+              }}
+            >
             <Group justify="space-between" align="center" mb="sm" wrap="wrap" gap="sm">
               <Tabs.List>
                 <Tabs.Tab value="matrix" leftSection={<IconTable size={15} />} disabled={draftingOnly}>

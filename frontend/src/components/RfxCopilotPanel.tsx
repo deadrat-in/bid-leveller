@@ -56,12 +56,12 @@ export function RfxCopilotPanel({ currentRfx, onActivateRfx }: RfxCopilotPanelPr
   const [error, setError] = useState<string | null>(null);
   const [outboxFiles, setOutboxFiles] = useState<OutboxEmlFile[]>([]);
 
-  const handleDraft = async () => {
+  const handleDraft = async (refineExisting: boolean) => {
     if (!prompt.trim() || drafting) return;
     setDrafting(true);
     setError(null);
     try {
-      const next = await draftRfx(prompt, null);
+      const next = await draftRfx(prompt, refineExisting ? draft : null);
       setDraft(next);
       setOutboxFiles([]);
     } catch (err) {
@@ -123,10 +123,19 @@ export function RfxCopilotPanel({ currentRfx, onActivateRfx }: RfxCopilotPanelPr
           <Group gap="xs">
             <Button
               leftSection={drafting ? <Loader size={14} color="white" /> : <IconWand size={14} />}
-              onClick={() => void handleDraft()}
+              onClick={() => void handleDraft(false)}
               disabled={drafting || !prompt.trim()}
             >
               Generate New RFx Draft
+            </Button>
+            <Button
+              variant="light"
+              color="indigo"
+              leftSection={drafting ? <Loader size={14} /> : <IconWand size={14} />}
+              onClick={() => void handleDraft(true)}
+              disabled={drafting || !prompt.trim() || draft.lines.length === 0}
+            >
+              Refine Current Draft
             </Button>
             <Button
               variant="light"

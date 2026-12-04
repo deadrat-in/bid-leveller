@@ -16,11 +16,17 @@ from app.services.matcher import match_claims_to_rfx
 from app.services.normaliser import DEFAULT_FX_RATES, normalise_claim_to_rfx_line
 
 
+class SourceFileInfo(BaseModel):
+    filename: str
+    kind: str
+
+
 class ProcessedVendor(BaseModel):
     vendor_id: str
     vendor_name: str
     extraction: VendorExtraction
     lines: list[NormalisedLine] = Field(default_factory=list)
+    source_files: list[SourceFileInfo] = Field(default_factory=list)
     quoted_count: int = 0
     total_rfx_lines: int = 0
     coverage_pct: float = 0.0
@@ -108,6 +114,7 @@ def process_vendor(
         vendor_name=extraction.vendor_name or vendor_name_hint,
         extraction=extraction,
         lines=normalised_lines,
+        source_files=[SourceFileInfo(filename=a.filename, kind=a.kind) for a in artifacts],
         quoted_count=quoted_count,
         total_rfx_lines=total_rfx,
         coverage_pct=coverage,

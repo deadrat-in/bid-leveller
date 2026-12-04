@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
-import tempfile
+import shutil
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from app.api.guardrails import require_llm_access
@@ -29,7 +30,7 @@ VENDOR_DIRS = {
 }
 
 SAMPLE_PROJECT_ID = "PRJ-2026-IT"
-SAMPLE_RFX_ID = "RFX-2026-IT-001"
+SAMPLE_RFX_ID = "RFX-2026-ITHW-042"
 
 _STATE: dict[str, object] = {
     "projects": {},
@@ -47,6 +48,10 @@ def _dataset_root() -> Path:
 
 def _db_path() -> Path:
     return Path(os.getenv("LLM_CACHE_DIR", "/app/.cache/llm")).parent / "bids.duckdb"
+
+
+def _uploads_dir() -> Path:
+    return Path(os.getenv("LLM_CACHE_DIR", "/app/.cache/llm")).parent / "uploads"
 
 
 def _fx_rates() -> dict:
@@ -82,21 +87,55 @@ def _load_sample_workspace() -> tuple[dict, list[ProcessedVendor]]:
         vendors.append(pv)
 
     projects: dict = _STATE["projects"]  # type: ignore[assignment]
+    projects.clear()
     sample_rfx_id = rfx_spec.get("rfx_id", SAMPLE_RFX_ID)
-    projects[SAMPLE_PROJECT_ID] = {
-        "project_id": SAMPLE_PROJECT_ID,
-        "name": "Q4 Corporate IT Refresh",
-        "description": (
-            "Synthetic sample project for Bengaluru & Chennai campus hardware procurement."
+
+    campus_configs = [
+        (
+            SAMPLE_PROJECT_ID,
+            "Bengaluru Campus IT Refresh",
+            "Synthetic sample project for Bengaluru campus hardware procurement.",
+            sample_rfx_id,
+            rfx_spec.get("title", "Q4 Corporate IT Infrastructure Refresh & Office Expansion"),
+            rfx_spec.get("delivery_location", "Bengaluru Campus (DDP Site)"),
         ),
-        "is_sample": True,
-        "rfxs": {
-            sample_rfx_id: {
-                "rfx": rfx_spec,
-                "vendors": vendors,
-            }
-        },
-    }
+        (
+            "PRJ-2026-MUM",
+            "Mumbai Campus IT Refresh",
+            "Synthetic sample project for Mumbai BKC campus hardware procurement.",
+            "RFX-2026-MUM-042",
+            "Mumbai BKC IT Infrastructure Refresh & Expansion",
+            "Mumbai BKC Campus (DDP Site)",
+        ),
+        (
+            "PRJ-2026-CHN",
+            "Chennai Campus IT Refresh",
+            "Synthetic sample project for Chennai OMR campus hardware procurement.",
+            "RFX-2026-CHN-042",
+            "Chennai OMR IT Infrastructure Refresh & Expansion",
+            "Chennai OMR Campus (DDP Site)",
+        ),
+    ]
+
+    for pid, pname, pdesc, rid, rtitle, rloc in campus_configs:
+        campus_rfx = copy.deepcopy(rfx_spec)
+        campus_rfx["rfx_id"] = rid
+        campus_rfx["title"] = rtitle
+        campus_rfx["delivery_location"] = rloc
+        campus_vendors = [v.model_copy(deep=True) for v in vendors]
+        projects[pid] = {
+            "project_id": pid,
+            "name": pname,
+            "description": pdesc,
+            "is_sample": True,
+            "rfxs": {
+                rid: {
+                    "rfx": campus_rfx,
+                    "vendors": campus_vendors,
+                }
+            },
+        }
+
     _STATE["active_project_id"] = SAMPLE_PROJECT_ID
     _STATE["active_rfx_id"] = sample_rfx_id
     build_duckdb(vendors, rfx_spec, _db_path())
@@ -266,27 +305,39 @@ def confirm_equivalent(req: ConfirmEquivalentRequest) -> dict:
 async def upload_vendor_quote(
     vendor_id: Annotated[str, Form(...)],
     vendor_name: Annotated[str, Form(...)],
-    file: Annotated[UploadFile, File(...)],
+    file: Annotated[UploadFile | None, File()] = None,
+    files: Annotated[list[UploadFile] | None, File()] = None,
 ) -> dict:
     project, entry = _get_active_entry()
     rfx_spec = entry["rfx"]
     target_pid = project["project_id"]
     target_rid = rfx_spec.get("rfx_id")
     vendors: list[ProcessedVendor] = entry["vendors"]
-    if not file.filename:
-        raise HTTPException(status_code=400, detail="Missing filename")
 
-    with tempfile.TemporaryDirectory() as tmpdir:
-        dest = Path(tmpdir) / file.filename
-        dest.write_bytes(await file.read())
-        pv = process_vendor(
-            vendor_id=vendor_id,
-            vendor_name_hint=vendor_name,
-            vendor_dir=Path(tmpdir),
-            rfx_spec=rfx_spec,
-            parser_backend=os.getenv("PARSER_BACKEND", "pdfplumber"),
-            use_cache=True,
-        )
+    incoming = [f for f in (files or []) if f.filename]
+    if file and file.filename:
+        incoming.append(file)
+    if not incoming:
+        raise HTTPException(status_code=400, detail="Missing upload file(s)")
+
+    safe_vid = Path(vendor_id).name
+    vendor_dir = _uploads_dir() / target_pid / str(target_rid) / safe_vid
+    if vendor_dir.exists():
+        shutil.rmtree(vendor_dir)
+    vendor_dir.mkdir(parents=True, exist_ok=True)
+    for uf in incoming:
+        safe_fname = Path(uf.filename or "upload").name
+        dest = vendor_dir / safe_fname
+        dest.write_bytes(await uf.read())
+
+    pv = process_vendor(
+        vendor_id=vendor_id,
+        vendor_name_hint=vendor_name,
+        vendor_dir=vendor_dir,
+        rfx_spec=rfx_spec,
+        parser_backend=os.getenv("PARSER_BACKEND", "pdfplumber"),
+        use_cache=True,
+    )
 
     vendors = [v for v in vendors if v.vendor_id != vendor_id] + [pv]
     entry["vendors"] = vendors
@@ -298,6 +349,41 @@ async def upload_vendor_quote(
     return pv.model_dump(mode="json")
 
 
+@router.get("/vendors/{vendor_id}/files/{filename}")
+def get_vendor_file(vendor_id: str, filename: str) -> FileResponse:
+    project, entry = _get_active_entry()
+    vendors: list[ProcessedVendor] = entry["vendors"]
+    vendor = next((v for v in vendors if v.vendor_id == vendor_id), None)
+    if not vendor:
+        raise HTTPException(status_code=404, detail="Vendor not found")
+
+    safe_name = Path(filename).name
+    if safe_name != filename or not any(f.filename == safe_name for f in vendor.source_files):
+        raise HTTPException(status_code=404, detail="File not found for vendor")
+
+    target_pid = project["project_id"]
+    target_rid = str(entry["rfx"].get("rfx_id", ""))
+    candidates = [
+        _uploads_dir() / target_pid / target_rid / Path(vendor_id).name / safe_name,
+    ]
+    if vendor_id in VENDOR_DIRS:
+        candidates.append(
+            _dataset_root() / "vendor_replies" / VENDOR_DIRS[vendor_id][0] / safe_name
+        )
+
+    file_path = next((p for p in candidates if p.is_file()), None)
+    if not file_path:
+        raise HTTPException(status_code=404, detail="Source file not found on disk")
+
+    media_type = "text/plain; charset=utf-8" if file_path.suffix.lower() == ".eml" else None
+    return FileResponse(
+        path=file_path,
+        filename=safe_name,
+        media_type=media_type,
+        content_disposition_type="inline",
+    )
+
+
 class AnalystQuestionRequest(BaseModel):
     question: str
 
@@ -307,7 +393,13 @@ def analyst_query(req: AnalystQuestionRequest) -> dict:
     if not req.question.strip():
         raise HTTPException(status_code=400, detail="Question cannot be empty")
     _ensure_loaded()
-    result = run_analyst(req.question.strip(), _db_path())
+    try:
+        result = run_analyst(req.question.strip(), _db_path())
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(
+            status_code=503,
+            detail=f"Upstream LLM temporarily unavailable ({type(exc).__name__}). Please retry.",
+        ) from exc
     return result.model_dump(mode="json")
 
 

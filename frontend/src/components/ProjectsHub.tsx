@@ -127,11 +127,6 @@ export function ProjectsHub({
                       </Group>
                     </Box>
                   </Group>
-                  {project.is_sample && (
-                    <Badge variant="light" color="gray" size="xs">
-                      Sample Project
-                    </Badge>
-                  )}
                 </Group>
 
                 {project.description && (

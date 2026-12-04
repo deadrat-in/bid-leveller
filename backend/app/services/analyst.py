@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import os
 import re
+import time
 from pathlib import Path
 from typing import Any
 
 import duckdb
+from litellm.exceptions import APIError, RateLimitError
 from pydantic import BaseModel, Field
 
-from app.services.llm import _build_router
+from app.services.llm import _build_router, _cache_dir
 
 FORBIDDEN_SQL = re.compile(
     r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|TRUNCATE|ATTACH|DETACH|COPY|EXPORT|IMPORT|CALL|PRAGMA)\b",
@@ -192,8 +195,46 @@ Do not run more than 2-3 SQL queries before answering.
 """
 
 
-def run_analyst(question: str, db_path: Path) -> AnalystResponse:
+def _db_state_hash(db_path: Path) -> str:
+    """Hash canonical DuckDB table contents so identical data shares cache across rebuilds."""
+    if not db_path.exists():
+        return "no_db"
+    con = duckdb.connect(str(db_path), read_only=True)
+    try:
+        snapshot: dict[str, list[list[Any]]] = {}
+        for tbl, order_col in (
+            ("rfx_lines", "line_id"),
+            ("vendors", "vendor_id"),
+            ("vendor_lines", "vendor_id, rfx_line_id"),
+            ("questionnaire_answers", "vendor_id, question_id"),
+        ):
+            rows = con.execute(f"SELECT * FROM {tbl} ORDER BY {order_col}").fetchall()
+            snapshot[tbl] = [list(r) for r in rows]
+        raw = json.dumps(snapshot, sort_keys=True, default=str)
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    except Exception:  # noqa: BLE001
+        return "unknown"
+    finally:
+        con.close()
+
+
+def _analyst_cache_file(model: str, question: str, db_hash: str) -> Path:
+    key = hashlib.sha256(
+        json.dumps(
+            {"kind": "analyst_v1", "model": model, "question": question.strip(), "db": db_hash},
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()
+    return _cache_dir() / f"analyst_{key}.json"
+
+
+def run_analyst(question: str, db_path: Path, use_cache: bool = True) -> AnalystResponse:
     primary = os.getenv("ANALYST_MODEL", "openrouter/openrouter/free")
+    db_hash = _db_state_hash(db_path)
+    cache_file = _analyst_cache_file(primary, question, db_hash)
+    if use_cache and cache_file.exists():
+        return AnalystResponse.model_validate_json(cache_file.read_text())
+
     router, group_name = _build_router(primary, is_vision=False)
 
     messages: list[dict[str, Any]] = [
@@ -205,23 +246,50 @@ def run_analyst(question: str, db_path: Path) -> AnalystResponse:
     charts: list[ChartSpec] = []
 
     for step in range(8):
-        resp = router.completion(
-            model=group_name,
-            messages=messages,
-            tools=TOOLS,
-            tool_choice="none" if step == 7 else "auto",
-        )
+        if step == 7:
+            messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        "Stop calling tools and write your final concise markdown answer "
+                        "using ONLY the SQL results above."
+                    ),
+                }
+            )
+        resp = None
+        last_exc: Exception | None = None
+        for attempt in range(3):
+            try:
+                kwargs: dict[str, Any] = {
+                    "model": group_name,
+                    "messages": messages,
+                }
+                if step < 7:
+                    kwargs["tools"] = TOOLS
+                    kwargs["tool_choice"] = "auto"
+                resp = router.completion(**kwargs)
+                break
+            except (RateLimitError, APIError) as exc:
+                last_exc = exc
+                if attempt < 2:
+                    time.sleep(1.5 * (attempt + 1))
+        if resp is None:
+            assert last_exc is not None
+            raise last_exc
         msg = resp.choices[0].message
         tool_calls = getattr(msg, "tool_calls", None) or []
 
         if not tool_calls:
-            content = msg.content or "No answer returned."
-            return AnalystResponse(
+            content = (msg.content or "").strip()
+            result = AnalystResponse(
                 question=question,
-                answer=content,
+                answer=content or "No answer returned.",
                 queries=queries,
                 charts=charts,
             )
+            if use_cache and content and queries and all(q.error is None for q in queries):
+                cache_file.write_text(result.model_dump_json(indent=2))
+            return result
 
         messages.append(msg.model_dump(exclude_none=True))
         for tc in tool_calls:

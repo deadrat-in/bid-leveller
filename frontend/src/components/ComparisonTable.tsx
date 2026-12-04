@@ -1,4 +1,5 @@
 import {
+  Anchor,
   Badge,
   Box,
   Group,
@@ -18,7 +19,7 @@ import {
   IconShieldCheck,
   IconShieldX,
 } from "@tabler/icons-react";
-import { formatInr, toNumber } from "../api/client";
+import { formatInr, toNumber, vendorFileUrl } from "../api/client";
 import type { NormalisedLine, ProcessedVendor, RfxLine } from "../types/bid";
 
 interface ComparisonTableProps {
@@ -187,42 +188,76 @@ export function ComparisonTable({
                       </Group>
 
                       {/* Eligibility & Validity */}
-                      <Group gap={4} wrap="wrap">
-                        {vendor.extraction.overall_eligible ? (
-                          <Badge
-                            color="teal"
-                            variant="light"
-                            size="xs"
-                            leftSection={<IconShieldCheck size={11} />}
-                          >
-                            Eligible
-                          </Badge>
-                        ) : (
-                          <Badge
-                            color="red"
-                            variant="light"
-                            size="xs"
-                            leftSection={<IconShieldX size={11} />}
-                          >
-                            Ineligible
-                          </Badge>
-                        )}
-                        {terms.expired && (
-                          <Badge
-                            color="red"
-                            variant="filled"
-                            size="xs"
-                            leftSection={<IconClockExclamation size={11} />}
-                          >
-                            Expired
-                          </Badge>
-                        )}
-                        {terms.currency !== "INR" && (
-                          <Badge color="blue" variant="outline" size="xs">
-                            {terms.currency}
-                          </Badge>
-                        )}
-                      </Group>
+                      {(() => {
+                        const failedQa = vendor.extraction.questionnaire.filter(
+                          (q) => q.status === "Fail"
+                        );
+                        const missingQa = vendor.extraction.questionnaire.filter(
+                          (q) => q.status === "Missing"
+                        );
+                        const reasons = failedQa.length > 0 ? failedQa : missingQa;
+                        const reasonSummary = reasons
+                          .map((q) => `${q.question_id}: ${q.question}`)
+                          .join(" · ");
+                        const reasonTooltip = reasons
+                          .map((q) => `${q.question_id} (${q.status}): ${q.evidence || q.question}`)
+                          .join(" | ");
+
+                        return (
+                          <Stack gap={3}>
+                            <Group gap={4} wrap="wrap">
+                              {vendor.extraction.overall_eligible ? (
+                                <Badge
+                                  color="teal"
+                                  variant="light"
+                                  size="xs"
+                                  leftSection={<IconShieldCheck size={11} />}
+                                >
+                                  Eligible
+                                </Badge>
+                              ) : (
+                                <Tooltip
+                                  label={reasonTooltip || "Failed mandatory compliance check"}
+                                  multiline
+                                  w={280}
+                                >
+                                  <Badge
+                                    color="red"
+                                    variant="light"
+                                    size="xs"
+                                    leftSection={<IconShieldX size={11} />}
+                                    style={{ cursor: "help" }}
+                                  >
+                                    Ineligible
+                                  </Badge>
+                                </Tooltip>
+                              )}
+                              {terms.expired && (
+                                <Badge
+                                  color="red"
+                                  variant="filled"
+                                  size="xs"
+                                  leftSection={<IconClockExclamation size={11} />}
+                                >
+                                  Expired
+                                </Badge>
+                              )}
+                              {terms.currency !== "INR" && (
+                                <Badge color="blue" variant="outline" size="xs">
+                                  {terms.currency}
+                                </Badge>
+                              )}
+                            </Group>
+                            {!vendor.extraction.overall_eligible && reasonSummary && (
+                              <Tooltip label={reasonTooltip} multiline w={280}>
+                                <Text size="xs" c="red.7" lineClamp={1} style={{ cursor: "help" }}>
+                                  Failed {reasonSummary}
+                                </Text>
+                              </Tooltip>
+                            )}
+                          </Stack>
+                        );
+                      })()}
 
                       {/* Total & Coverage */}
                       <Box>
@@ -267,6 +302,30 @@ export function ComparisonTable({
                         {terms.payment_terms || "Terms unspecified"}
                         {terms.delivery_lead_time ? ` · ${terms.delivery_lead_time}` : ""}
                       </Text>
+
+                      {(vendor.source_files?.length ?? 0) > 0 && (
+                        <Group gap={4} wrap="wrap">
+                          {vendor.source_files!.map((f) => (
+                            <Tooltip key={f.filename} label={`Open ${f.filename} in new tab`}>
+                              <Anchor
+                                href={vendorFileUrl(vendor.vendor_id, f.filename)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                underline="never"
+                              >
+                                <Badge
+                                  size="xs"
+                                  variant="outline"
+                                  color="indigo"
+                                  style={{ cursor: "pointer", textTransform: "uppercase" }}
+                                >
+                                  {f.kind}
+                                </Badge>
+                              </Anchor>
+                            </Tooltip>
+                          ))}
+                        </Group>
+                      )}
                     </Stack>
                   </Table.Th>
                 );

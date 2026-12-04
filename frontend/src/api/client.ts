@@ -8,6 +8,10 @@ import type {
   RfxDraft,
 } from "../types/bid";
 
+export function vendorFileUrl(vendorId: string, filename: string): string {
+  return `/api/vendors/${encodeURIComponent(vendorId)}/files/${encodeURIComponent(filename)}`;
+}
+
 export async function fetchComparison(): Promise<ComparisonResponse> {
   const res = await fetch("/api/comparison");
   if (!res.ok) {
@@ -41,12 +45,15 @@ export async function confirmEquivalent(
 export async function uploadVendorQuote(
   vendorId: string,
   vendorName: string,
-  file: File
+  files: File | File[]
 ): Promise<ProcessedVendor> {
   const form = new FormData();
   form.append("vendor_id", vendorId);
   form.append("vendor_name", vendorName);
-  form.append("file", file);
+  const fileList = Array.isArray(files) ? files : [files];
+  for (const f of fileList) {
+    form.append("files", f, f.name);
+  }
 
   const res = await fetch("/api/vendors/upload", {
     method: "POST",

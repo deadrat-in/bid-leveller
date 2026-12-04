@@ -1,4 +1,5 @@
 import {
+  Anchor,
   Badge,
   Box,
   Paper,
@@ -9,6 +10,7 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { IconCheck, IconClockExclamation, IconX } from "@tabler/icons-react";
+import { vendorFileUrl } from "../api/client";
 import type { ProcessedVendor, RfxQuestion } from "../types/bid";
 
 interface QuestionnairePanelProps {
@@ -149,6 +151,46 @@ export function QuestionnairePanel({ questions, vendors }: QuestionnairePanelPro
                     {v.extraction.commercial_terms.delivery_lead_time || "Unspecified"}
                   </Table.Td>
                 ))}
+              </Table.Tr>
+              <Table.Tr>
+                <Table.Td fw={600} style={{ verticalAlign: "top" }}>
+                  Attached Documents
+                </Table.Td>
+                {vendors.map((v) => {
+                  const files = v.source_files ?? [];
+                  return (
+                    <Table.Td key={v.vendor_id} style={{ verticalAlign: "top" }}>
+                      {files.length === 0 ? (
+                        <Text size="xs" c="dimmed">
+                          None listed
+                        </Text>
+                      ) : (
+                        <Stack gap={4}>
+                          {files.map((f) => (
+                            <Box
+                              key={f.filename}
+                              style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
+                            >
+                              <Badge size="xs" variant="outline" color="gray">
+                                {f.kind}
+                              </Badge>
+                              <Anchor
+                                href={vendorFileUrl(v.vendor_id, f.filename)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                size="xs"
+                                className="mono-ref"
+                                style={{ wordBreak: "break-all" }}
+                              >
+                                {f.filename}
+                              </Anchor>
+                            </Box>
+                          ))}
+                        </Stack>
+                      )}
+                    </Table.Td>
+                  );
+                })}
               </Table.Tr>
             </Table.Tbody>
           </Table>

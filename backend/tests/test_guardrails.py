@@ -40,3 +40,21 @@ def test_rate_limit_enforced(monkeypatch) -> None:
 
     blocked = client.post("/api/rfx/draft", json={"prompt": ""})
     assert blocked.status_code == 429
+
+
+def test_rate_limit_uses_cf_connecting_ip(monkeypatch) -> None:
+    reset_rate_limiter()
+    monkeypatch.delenv("APP_PASSWORD", raising=False)
+    monkeypatch.setenv("RATE_LIMIT_PER_MIN", "1")
+
+    r1 = client.post("/api/rfx/draft", json={"prompt": ""}, headers={"CF-Connecting-IP": "1.1.1.1"})
+    assert r1.status_code == 400
+
+    # Same visitor IP is blocked, different visitor IP is allowed
+    r1_blocked = client.post(
+        "/api/rfx/draft", json={"prompt": ""}, headers={"CF-Connecting-IP": "1.1.1.1"}
+    )
+    assert r1_blocked.status_code == 429
+
+    r2 = client.post("/api/rfx/draft", json={"prompt": ""}, headers={"CF-Connecting-IP": "2.2.2.2"})
+    assert r2.status_code == 400

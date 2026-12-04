@@ -18,9 +18,11 @@ import {
   TextInput,
   Title,
   Tooltip,
+  UnstyledButton,
   useComputedColorScheme,
   useMantineColorScheme,
 } from "@mantine/core";
+import logoUrl from "./assets/bidleveller-logo.png";
 import {
   IconAlertCircle,
   IconArrowLeft,
@@ -458,19 +460,36 @@ export function App() {
       >
         <Container size={1440} px={0}>
           <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-            <Box>
-              <Group gap="xs" align="center">
-                <Title order={3} fw={700} style={{ letterSpacing: "-0.02em" }}>
-                  Bid Leveller
-                </Title>
+            <UnstyledButton
+              onClick={() => {
+                setDraftingOnly(false);
+                setSelectedCell(null);
+                setView("hub");
+                pushRoute("/projects");
+                void loadProjects();
+              }}
+              aria-label="Go to Procurement Projects"
+              style={{ cursor: "pointer" }}
+            >
+              <Group gap="sm" align="center">
+                <Box
+                  style={
+                    computedColorScheme === "dark"
+                      ? { backgroundColor: "#ffffff", padding: "4px 10px", borderRadius: 6 }
+                      : undefined
+                  }
+                >
+                  <img
+                    src={logoUrl}
+                    alt="BidLeveller — From Quotes to Clarity"
+                    style={{ height: 36, width: "auto", display: "block" }}
+                  />
+                </Box>
                 <Badge variant="light" color="indigo" size="sm">
                   AI Bid Comparison Workspace
                 </Badge>
               </Group>
-              <Text size="xs" c="dimmed" mt={2}>
-                Normalise vendor quotes across PDF, Word, Excel, email &amp; photos with full provenance.
-              </Text>
-            </Box>
+            </UnstyledButton>
 
             <Group gap="xs" wrap="wrap">
               {view === "workspace" && (

@@ -15,6 +15,17 @@ def reset_rate_limiter() -> None:
     _REQUEST_LOG.clear()
 
 
+def _client_ip(request: Request) -> str:
+    """Resolve visitor IP behind reverse proxies / Cloudflare Tunnel."""
+    cf_ip = request.headers.get("cf-connecting-ip", "").strip()
+    if cf_ip:
+        return cf_ip
+    xff = request.headers.get("x-forwarded-for", "").strip()
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
 def require_llm_access(
     request: Request,
     x_app_password: str | None = Header(default=None),
@@ -28,7 +39,7 @@ def require_llm_access(
     if limit <= 0:
         return
 
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = _client_ip(request)
     now = time.monotonic()
     window = _REQUEST_LOG[client_ip]
     while window and now - window[0] > 60.0:

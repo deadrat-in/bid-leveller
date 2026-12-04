@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Alert,
+  Anchor,
   Badge,
   Box,
   Button,
@@ -25,7 +26,7 @@ import {
   IconShieldCheck,
   IconX,
 } from "@tabler/icons-react";
-import { formatInr, formatRawMoney } from "../api/client";
+import { formatInr, formatRawMoney, vendorFileUrl } from "../api/client";
 import type { FxRatesInfo, NormalisedLine, ProcessedVendor, RfxLine } from "../types/bid";
 
 interface ProvenanceDrawerProps {
@@ -250,9 +251,16 @@ export function ProvenanceDrawer({
                 <Text size="xs" c="dimmed">
                   File
                 </Text>
-                <Text size="xs" fw={500} className="mono-ref">
+                <Anchor
+                  href={vendorFileUrl(vendor.vendor_id, claim.source.file)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  size="xs"
+                  fw={500}
+                  className="mono-ref"
+                >
                   {claim.source.file}
-                </Text>
+                </Anchor>
               </Group>
               <Group justify="space-between" align="flex-start">
                 <Text size="xs" c="dimmed">

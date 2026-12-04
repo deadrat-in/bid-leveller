@@ -92,11 +92,17 @@ export interface NormalisedLine {
   raw_claim: RawClaimLine | null;
 }
 
+export interface SourceFileInfo {
+  filename: string;
+  kind: string;
+}
+
 export interface ProcessedVendor {
   vendor_id: string;
   vendor_name: string;
   extraction: VendorExtraction;
   lines: NormalisedLine[];
+  source_files?: SourceFileInfo[];
   quoted_count: number;
   total_rfx_lines: number;
   coverage_pct: number;

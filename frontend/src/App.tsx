@@ -42,6 +42,7 @@ import {
   IconWand,
 } from "@tabler/icons-react";
 import {
+  IS_STATIC_DEMO,
   activateRfx,
   clearVendors,
   confirmEquivalent,
@@ -77,6 +78,14 @@ type ParsedRoute =
   | { view: "workspace"; projectId: string; draftingOnly: true; tab: "copilot" }
   | { view: "workspace"; projectId: string; rfxId: string; draftingOnly: false; tab: string };
 
+function currentRoutePath(): string {
+  if (IS_STATIC_DEMO) {
+    const h = window.location.hash.replace(/^#/, "");
+    return h || "/projects";
+  }
+  return window.location.pathname;
+}
+
 function parseRoute(pathname: string): ParsedRoute {
   const parts = pathname.split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "projects") {
@@ -95,6 +104,16 @@ function parseRoute(pathname: string): ParsedRoute {
 }
 
 function pushRoute(path: string, replace = false) {
+  if (IS_STATIC_DEMO) {
+    const targetHash = `#${path}`;
+    if (window.location.hash === targetHash) return;
+    if (replace) {
+      window.history.replaceState(null, "", targetHash);
+    } else {
+      window.history.pushState(null, "", targetHash);
+    }
+    return;
+  }
   if (window.location.pathname === path) return;
   if (replace) {
     window.history.replaceState(null, "", path);
@@ -206,7 +225,7 @@ export function App() {
   );
 
   const syncFromLocation = useCallback(async () => {
-    const route = parseRoute(window.location.pathname);
+    const route = parseRoute(currentRoutePath());
     if (route.view === "welcome") {
       setView("welcome");
       return;
@@ -242,7 +261,7 @@ export function App() {
   }, [loadData, loadProjects]);
 
   useEffect(() => {
-    if (window.location.pathname !== "/") {
+    if (IS_STATIC_DEMO || window.location.pathname !== "/") {
       void syncFromLocation();
     }
     const onPopState = () => {
@@ -488,6 +507,11 @@ export function App() {
                 <Badge variant="light" color="indigo" size="sm">
                   AI Bid Comparison Workspace
                 </Badge>
+                {IS_STATIC_DEMO && (
+                  <Badge variant="light" color="teal" size="sm">
+                    Static Archive (Cached Demo)
+                  </Badge>
+                )}
               </Group>
             </UnstyledButton>
 

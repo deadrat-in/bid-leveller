@@ -26,15 +26,21 @@ import {
   IconSend,
   IconSparkles,
 } from "@tabler/icons-react";
-import { askAnalyst, exportAnalystCsv, formatInr } from "../api/client";
+import { IS_STATIC_DEMO, askAnalyst, exportAnalystCsv, formatInr } from "../api/client";
 import type { AnalystChartSpec, AnalystResponse } from "../types/bid";
 
-const STARTER_QUESTIONS = [
-  "Compare total ex-GST spend and coverage across all 5 vendors, highlighting which vendors failed mandatory compliance.",
-  "What if we split the award by cheapest compliant exact-match per line among eligible vendors only?",
-  "Which lines have spec downgrades (not_comparable) or assumed values that need buyer review?",
-  "Break down spend by hardware category for the eligible vendors.",
-];
+const STARTER_QUESTIONS = IS_STATIC_DEMO
+  ? [
+      "Compare total ex-GST spend and coverage across all 5 vendors, highlighting which vendors failed mandatory compliance.",
+      "What if we split the award by cheapest compliant exact-match per line among eligible vendors only?",
+      "If we accept V3 NexWave's AMD workstation equivalent (equivalent), how much would that single line save compared to V1 and V5_HOLDOUT?",
+    ]
+  : [
+      "Compare total ex-GST spend and coverage across all 5 vendors, highlighting which vendors failed mandatory compliance.",
+      "What if we split the award by cheapest compliant exact-match per line among eligible vendors only?",
+      "Which lines have spec downgrades (not_comparable) or assumed values that need buyer review?",
+      "Break down spend by hardware category for the eligible vendors.",
+    ];
 
 const SERIES_COLORS = ["indigo", "teal", "orange", "grape", "cyan"];
 
